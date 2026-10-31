@@ -38,15 +38,15 @@ Potential Features:
     2. Hira: ?
     3. Muhammad: ?
     4. Son: ?
-    5. All of us: Team Responsibilies, Reasoning and AI-assisted Exploration
+    5. All members: Team Responsibilities, Reasoning and AI-assisted Exploration
 - Feature owners
 
 | Owner | Role | Area |
 |---| --- | ---|
-| ? | Frontend - Calendar | Calendar UI, tasks/meetings API, overlap warning |
-| ? | Frontend - Board | Board, Socket.IO, notification job + pop-ups |
-| ? | Backend - Security | Auth, projects/membership, role checks on routes |
-| ? | Backend - DB/API  | Prisma schema/migrations, Docker Postgres, DigitalOcean attachments, API contract docs |
+| TBD | Frontend - Calendar | Calendar UI, tasks/meetings API, overlap warning |
+| TBD | Frontend - Board | Board, Socket.IO, notification job + pop-ups |
+| TBD | Backend - Security | Auth, projects/membership, role checks on routes |
+| TBD | Backend - DB/API  | Prisma schema/migrations, Docker Postgres, DigitalOcean attachments, API contract docs |
 
 ## Advanced Features
 1. **Auth + authorization:** email/password with cookie sessions (handout suggested Better Auth). Either owner or member role are assigned, and only members can see a project. The membership check runs on REST routes, and when a socket joins a project room.
