@@ -7,6 +7,15 @@ After the kick-off meeting, the team agreed on a **Project Management** applicat
 * project requirements and their compliance status
 * dashboards, forecasts, data integration of task status
 
+More feature ideas:
+* roles: instructor (posts key deadlines and project requirements), TA (views each team's progress and requirement status), and team members
+* import deadlines from Quercus by uploading a calendar (.ics) file
+* file attachments on tasks (documents, designs, screenshots)
+* deadline reminders from the shared calendar
+* live updates when a teammate changes a task
+* link the GitHub repo to show commits related to each task
+* any of these could be our 2 advanced features: login with roles, live updates, file processing (.ics import), or external API (GitHub)
+
 ## Key dates
 - Oct 31 - second meetings, split work for proposal
 - Nov ? - full draft merged, word count checked, image links public
