@@ -1,13 +1,23 @@
 # ECE1724
 This repository is the main workspace for ECE1724 final project. Team members can freely edit this document to add potential features, technology, or brainstorm.
 
-## Core Idea
+## Core Features
 - **Calendar (main view):** tasks (with deadlines) and meetings for each project. Drag to reschedule.
 - **Project board (below the calendar):** 4 fixed sections: Objectives, Decisions, Checkpoints/Status, Open Items. Each is a list of items, not free-form canvas.
 - **Attachments:** slides, notes and PDFs attached to tasks or meetings, stored in DigitalOcean Spaces.
 - **Notifications:** pop-ups when a meeting or deadline is close.
 
-### Key Dates
+Potential Features:
+* roles: instructor (posts key deadlines and project requirements), TA (views each team's progress and requirement status), and team members
+* import deadlines from Quercus by uploading a calendar (.ics) file
+* file attachments on tasks (documents, designs, screenshots)
+* deadline reminders from the shared calendar
+* live updates when a teammate changes a task
+* link the GitHub repo to show commits related to each task
+* any of these could be our 2 advanced features: login with roles, live updates, file processing (.ics import), or external API (GitHub)
+
+## Key Dates
+- Oct 18 - kickoff meeting, project topic
 - Oct 31 - second meetings, split work for proposal
 - Nov ? - full draft merged, word count checked, image links public
 - [15%] Nov 8 - Proposal due, every member submits the identical file
@@ -21,7 +31,7 @@ This repository is the main workspace for ECE1724 final project. Team members ca
 - Stack: React + Express (will need API documentation, maybe use Swagger along with markdown)
 - Database: PostgreSQL + Prisma (with migrations)
 - Cloud: Digital Ocean (file ops accessible via aws-sdk/client-s3)
-- Repo: Private (needs to add cying17, ZihangH and XindanZhang as collaborators)
+- Repo: Private (HH responsible for adding cying17, ZihangH, and XindanZhang as collaborators)
 - Advanced Features (need 2)
 - Proposal owners - drafts due Nov ?
     1. Hideki: ?
@@ -33,7 +43,7 @@ This repository is the main workspace for ECE1724 final project. Team members ca
 
 | Owner | Role | Area |
 |---| --- | ---|
-| ? | Frontend - Calendar |Calendar UI, tasks/meetings API, overlap warning |
+| ? | Frontend - Calendar | Calendar UI, tasks/meetings API, overlap warning |
 | ? | Frontend - Board | Board, Socket.IO, notification job + pop-ups |
 | ? | Backend - Security | Auth, projects/membership, role checks on routes |
 | ? | Backend - DB/API  | Prisma schema/migrations, Docker Postgres, DigitalOcean attachments, API contract docs |
