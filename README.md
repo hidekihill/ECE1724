@@ -1,13 +1,13 @@
 # ECE1724
 This repository is the main workspace for ECE1724 final project. Team members can freely edit this document to add potential features, technology, or brainstorm.
 
-After the kick-off meeting, the team agreed on a **Project Management** application. Some feature ideas:
-* shared calendar with key dates of a project
-* task assignment to team members
-* project requirements and their compliance status
-* dashboards, forecasts, data integration of task status
+## Core Features
+- **Calendar (main view):** tasks (with deadlines) and meetings for each project. Drag to reschedule.
+- **Project board (below the calendar):** 4 fixed sections: Objectives, Decisions, Checkpoints/Status, Open Items. Each is a list of items, not free-form canvas.
+- **Attachments:** slides, notes and PDFs attached to tasks or meetings, stored in DigitalOcean Spaces.
+- **Notifications:** pop-ups when a meeting or deadline is close.
 
-More feature ideas:
+Potential Features:
 * roles: instructor (posts key deadlines and project requirements), TA (views each team's progress and requirement status), and team members
 * import deadlines from Quercus by uploading a calendar (.ics) file
 * file attachments on tasks (documents, designs, screenshots)
@@ -16,7 +16,8 @@ More feature ideas:
 * link the GitHub repo to show commits related to each task
 * any of these could be our 2 advanced features: login with roles, live updates, file processing (.ics import), or external API (GitHub)
 
-## Key dates
+## Key Dates
+- Oct 18 - kickoff meeting, project topic
 - Oct 31 - second meetings, split work for proposal
 - Nov ? - full draft merged, word count checked, image links public
 - [15%] Nov 8 - Proposal due, every member submits the identical file
@@ -26,9 +27,11 @@ More feature ideas:
 - [10%] Dec 4 - presentation, 6 min + 2 min Q&A, live demo (our team from 14:13 - 14:21)
 - [35%] Dec 6 11:59 PM - Final submission: repo, README (max 5000 words), ai-session.md, 2-5 min video, credentials sent to TA (2 emails)
 
-## Team Decision
-- Stack: React + Express
-- Repo: Private (needs to add cying17, ZihangH and XindanZhang as collaborators)
+### Team Decision
+- Stack: React + Express (will need API documentation, maybe use Swagger along with markdown)
+- Database: PostgreSQL + Prisma (with migrations)
+- Cloud: Digital Ocean (file ops accessible via aws-sdk/client-s3)
+- Repo: Private (HH responsible for adding cying17, ZihangH, and XindanZhang as collaborators)
 - Advanced Features (need 2)
 - Proposal owners - drafts due Nov ?
     1. Hideki: ?
@@ -36,9 +39,23 @@ More feature ideas:
     3. Muhammad: ?
     4. Son: ?
     5. All of us: Team Responsibilies, Reasoning and AI-assisted Exploration
-- Feature owners 
-    1. Hideki: ?
-    2. Hira: ?
-    3. Muhammad: ?
-    4. Son: ?
-    5. All of us: ?
+- Feature owners
+
+| Owner | Role | Area |
+|---| --- | ---|
+| ? | Frontend - Calendar | Calendar UI, tasks/meetings API, overlap warning |
+| ? | Frontend - Board | Board, Socket.IO, notification job + pop-ups |
+| ? | Backend - Security | Auth, projects/membership, role checks on routes |
+| ? | Backend - DB/API  | Prisma schema/migrations, Docker Postgres, DigitalOcean attachments, API contract docs |
+
+## Advanced Features
+1. **Auth + authorization:** email/password with cookie sessions (handout suggested Better Auth). Either owner or member role are assigned, and only members can see a project. The membership check runs on REST routes, and when a socket joins a project room.
+2. **Real-time refetch:** Socket.IO with one room per project. Changes to the board, calendar and attachments are broadcast, and the frontend refetches the affected data. For notifications, a cron job runs every minute, finds meetings/deadlines that are close, and inserts to notification database, then pushes them to members' screens.
+
+## Demo Features
+- **Overlap warning** when picking meeting attendees
+- **Decisions linked to meetings** (something like "decided in the Nov 3 meeting")
+- **Checkpoint progress calculated** from task status (for example, 7/10 done)
+
+## Out of Scope
+Recurring meetings, Google Calendar sync, email notifications, live co-editing, per-user timezones.
