@@ -13,21 +13,21 @@
 ## 1. Motivation
 
 ### Problem Statement
-Engineering and student project teams frequently struggle with fragmented tooling. Deadlines are buried in course management portals like Quercus, file deliverables are scattered across cloud drives, and task assignment boards operate completely isolated from scheduling calendars and real-time team communication. This fragmentation forces continuous context-switching, leading to missed milestones, untracked asset changes, and poor visibility into team progress. Furthermore, teams lack a dedicated mechanism to maintain a clear audit trail of structural project decisions over time.
+Engineering and student project teams frequently struggle with fragmented tooling. Deadlines are buried in course management portals like Quercus, file deliverables are scattered across cloud drives, and task assignment boards operate completely isolated from scheduling calendars and real-time team communication. This fragmentation forces continuous context-switching, leading to missed milestones, untracked asset changes, poor visibility of team progress, and overall inefficiency. Furthermore, teams lack a dedicated mechanism to maintain a clear audit trail of structural project decisions over time. Existing tools (e.g. GitHub, Microsoft Outlook) tend to have a plethora of features spanning different project needs; smaller teams and students may become overwhelmed by the number of advanced features and the question of whether to use them. A lean tool consisting of core scheduling, task, and decision-making features is needed for smaller teams and less complicated projects.
 
 ### Target Users & Scope
 - **Student Project Teams:** Core end-users needing an all-in-one workspace to coordinate deliverables, schedule meetings, log architecture decisions, and track tasks within tight term timelines.
 - **Software & Engineering Teams:** Professional engineering groups who require a lightweight, stateful dashboard for tracking project checkpoints, decision logs, and shared documentation.
 - **Course Instructors & TAs:** Stakeholders who require transparent visibility into team progress, task distribution, and historical decision-making without needing access to private internal chats.
 
-While inspired by our team's immediate workflow needs in ECE1724, the platform is designed to scale to general software development and cross-functional team project management.
+Collaboration continues to be a fundamental and everyday part of professional work, and learning to collaborate effectively through team projects at school is critical. Student teams should focus on learning how to do so without having to allocate significant time and energy to navigating advanced tools; a lightweight, core function-focused platform is ideal to support students in collaborative work. While inspired by our team's immediate workflow needs in ECE1724, the platform is designed to scale to general software development and cross-functional team project management.
 
 ---
 
 ## 2. Objectives, Architecture, and Key Features
 
 ### Objectives
-To build a stateful, full-stack web application that unifies interactive calendar scheduling, structured project decision boards, cloud-backed documentation attachments, and real-time status updates across connected clients.
+The primary objective of the project is to build a stateful, full-stack web application that unifies interactive calendar scheduling, structured project decision boards, cloud-backed documentation attachments, and real-time status updates across connected clients.
 
 ### Technical Stack & Architecture 
 
@@ -161,8 +161,9 @@ evaluate during mid-checkin.
 ## 4. Team Reasoning and AI-Assisted Exploration
 
 ### 4.1 Initial Team Reasoning
+- **Problem Framing:** We initially understood the problem to be the lack of a simple, yet fully-integrated project dashboard/home/landing for team members to convene, schedule, and divide work. We aim to solve this problem by building an application with a fast backend, and a simple frontend for clarity. Specifically, our solution is a collaborative workspace including a shared calendar, task assignment, file storage, decision tracing, and integration between all components.
 - **Architecture Choice:** We selected a decoupled React + Express backend (Option B) rather than a monolithic full-stack framework. Decoupling ensures a clear separation of concerns via a well-defined API contract, giving us granular control over Socket.IO connection persistent rooms and server-side file handling.
-- **Scope Discipline:** During team discussions, we prioritized core usability (task assignment, decision tracking, calendar synchronization) over feature creep like live chat or video conferencing, ensuring high quality on selected deliverables.
+- **Scope Discipline:** During team discussions, we explicitly prioritized core usability (task assignment, decision tracking, calendar synchronization) avoiding feature creep including live chat or video conferencing, ensuring high quality on selected deliverables.
 
 ### 4.2 AI-Assisted Exploration & Decisions
 - **Real-Time Scaling Evaluation:** We consulted AI tools regarding WebSockets vs. Server-Sent Events (SSE) for multi-user project boards. The AI initially suggested incorporating Redis for pub/sub message distribution across socket instances.
