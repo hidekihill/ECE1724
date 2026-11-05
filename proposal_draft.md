@@ -107,10 +107,10 @@ This keeps large files off our server. DO Spaces must be set up to accept upload
 3. **[Stretch Goal] Structured File Processing (`.ics`):** Server-side parsing of uploaded `.ics` calendar files to automatically populate assignment deadlines directly into the shared project calendar.
 
 ### Scope and Feasibility
-
 Existing libraries (FullCalendar, Socket.IO, Better Auth) will handle the hardest parts like calendar UI, auth and live connections.
 Workload is split among 4 team members, and since `.ics` comes after our 2 required advanced features, it's a stretch goal which we can
 evaluate during mid-checkin.
+
 ---
 
 ## 3. Project Plan and Team Responsibilities
