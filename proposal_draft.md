@@ -38,12 +38,6 @@ Two reasons for this:
 - **Real-time updates:** Socket.IO needs a continuously running server and keeps live connection open to each browser. Express server does this directly.
 - **Parallel work:** once API contract is agreed and written down, frontend and backend members can build their parts separately without waiting on each other.
 
-##### Scope and Feasibility
-
-Existing libraries (FullCalendar, Socket.IO, Better Auth) will cover the advanced features integration and difficult UI build.
-Workload is split among 4 team members, and since `.ics` comes after our 2 required advanced features, it's a stretch goal which we can
-evaluate during mid-checkin.
-
 #### System Overview
 ```
                   ┌──────────────────────────────┐
@@ -112,6 +106,11 @@ This keeps large files off our server. DO Spaces must be set up to accept upload
 2. **Real-Time Live Synchronization (Socket.IO):** Live updates and deadline/meeting reminders, broadcast to one room per project (see Service Flows).
 3. **[Stretch Goal] Structured File Processing (`.ics`):** Server-side parsing of uploaded `.ics` calendar files to automatically populate assignment deadlines directly into the shared project calendar.
 
+### Scope and Feasibility
+
+Existing libraries (FullCalendar, Socket.IO, Better Auth) will cover the advanced features integration and difficult UI build.
+Workload is split among 4 team members, and since `.ics` comes after our 2 required advanced features, it's a stretch goal which we can
+evaluate during mid-checkin.
 ---
 
 ## 3. Project Plan and Team Responsibilities
