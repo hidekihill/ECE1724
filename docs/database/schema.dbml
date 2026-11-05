@@ -55,3 +55,56 @@ Table tasks {
   reminded_at timestamptz
   import_id varchar
   indexes {
+    (project_id, import_id) [unique]
+  }
+}
+
+Table task_assignees {
+  task_id integer [ref: > tasks.id]
+  user_id varchar [ref: > user.id]
+  indexes {
+    (task_id, user_id) [pk]
+  }
+}
+
+Table meetings {
+  id integer [pk, increment]
+  project_id integer [not null, ref: > projects.id]
+  title varchar [not null]
+  start_time timestamptz [not null]
+  end_time timestamptz [not null]
+  reminded_at timestamptz
+  import_id varchar
+  indexes {
+    (project_id, import_id) [unique]
+  }
+}
+
+Table meeting_attendees {
+  meeting_id integer [ref: > meetings.id]
+  user_id varchar [ref: > user.id]
+  indexes {
+    (meeting_id, user_id) [pk]
+  }
+}
+
+Table board_items {
+  id integer [pk, increment]
+  project_id integer [not null, ref: > projects.id]
+  meeting_id integer [ref: ?>? meetings.id]
+  section board_section [not null]
+  text text [not null]
+}
+
+Table attachments {
+  id integer [pk, increment]
+  task_id integer [ref: ?>? tasks.id]
+  meeting_id integer [ref: ?>? meetings.id]
+  uploaded_by_id varchar [not null, ref: > user.id]
+  file_name varchar [not null]
+  file_type varchar [not null]
+  file_size integer [not null]
+  storage_key varchar [not null, unique]
+  uploaded_at timestamptz [not null]
+  Note: 'Exactly one of task_id or meeting_id is set'
+}
