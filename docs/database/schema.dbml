@@ -1,0 +1,110 @@
+Project ece1724_project_hub {
+  database_type: 'PostgreSQL'
+  Note: 'Collaborative Project Management Hub - ECE1724'
+}
+
+Enum member_role {
+  owner
+  member
+}
+
+Enum task_status {
+  todo
+  in_progress
+  done
+}
+
+Enum board_section {
+  objective
+  decision
+  checkpoint
+  open_item
+}
+
+Table user {
+  id varchar [pk]
+  name varchar [not null]
+  email varchar [not null, unique]
+  Note: 'Created and managed by Better Auth, which also creates session, account (passwords) and verification tables'
+}
+
+Table projects {
+  id integer [pk, increment]
+  name varchar [not null]
+  description text
+  start_date date
+  end_date date
+}
+
+Table project_members {
+  user_id varchar [ref: > user.id]
+  project_id integer [ref: > projects.id]
+  role member_role [not null]
+  indexes {
+    (user_id, project_id) [pk]
+  }
+}
+
+Table tasks {
+  id integer [pk, increment]
+  project_id integer [not null, ref: > projects.id]
+  checkpoint_id integer [ref: ?>? board_items.id]
+  title varchar [not null]
+  deadline timestamptz [not null]
+  status task_status [not null]
+  reminded_at timestamptz
+  import_id varchar
+  indexes {
+    (project_id, import_id) [unique]
+  }
+}
+
+Table task_assignees {
+  task_id integer [ref: > tasks.id]
+  user_id varchar [ref: > user.id]
+  indexes {
+    (task_id, user_id) [pk]
+  }
+}
+
+Table meetings {
+  id integer [pk, increment]
+  project_id integer [not null, ref: > projects.id]
+  title varchar [not null]
+  start_time timestamptz [not null]
+  end_time timestamptz [not null]
+  reminded_at timestamptz
+  import_id varchar
+  indexes {
+    (project_id, import_id) [unique]
+  }
+}
+
+Table meeting_attendees {
+  meeting_id integer [ref: > meetings.id]
+  user_id varchar [ref: > user.id]
+  indexes {
+    (meeting_id, user_id) [pk]
+  }
+}
+
+Table board_items {
+  id integer [pk, increment]
+  project_id integer [not null, ref: > projects.id]
+  meeting_id integer [ref: ?>? meetings.id]
+  section board_section [not null]
+  text text [not null]
+}
+
+Table attachments {
+  id integer [pk, increment]
+  task_id integer [ref: ?>? tasks.id]
+  meeting_id integer [ref: ?>? meetings.id]
+  uploaded_by_id varchar [not null, ref: > user.id]
+  file_name varchar [not null]
+  file_type varchar [not null]
+  file_size integer [not null]
+  storage_key varchar [not null, unique]
+  uploaded_at timestamptz [not null]
+  Note: 'Exactly one of task_id or meeting_id is set'
+}

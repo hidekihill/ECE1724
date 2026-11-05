@@ -96,6 +96,31 @@ Files do not pass through our server. The server only hands out **temporary link
 
 This keeps large files off our server. DO Spaces must be set up to accept uploads from our frontend's address.
 
+#### Database Design
+
+![Database diagram](docs/database/er_diagram.png)
+
+All app data lives in PostgreSQL, managed with Prisma, and everyone runs the same database in Docker during development. User accounts, passwords and sessions are handled by Better Auth, which creates its own tables, and our tables link to its `user` table. Every item belongs to a project, so each team only sees its own data. Times are stored in UTC.
+
+| Table | Keeps track of |
+|---|---|
+| projects | Description, start and end dates |
+| project_members | Who is in each project, and their role (owner or member) |
+| tasks | Title, deadline, status and when a reminder was sent |
+| task_assignees | Who works on each task, since a task can be shared |
+| meetings | Start and end times, and when a reminder was sent |
+| meeting_attendees | Who attends each meeting, used to warn about overlaps |
+| board_items | Board entries in four sections: objectives, decisions, checkpoints and open items |
+| attachments | File details and where each file is stored |
+
+A decision can point to the meeting where it was made, and a checkpoint's progress ("7 of 10 done") is counted from its linked tasks, so it is never out of date. Each attachment belongs to either one task or one meeting. A scheduled job sends reminders and records the time on the task or meeting, so nothing is reminded twice.
+
+The database also blocks common mistakes: no duplicate members, attendees or assignees; only allowed values for roles, statuses and sections; no duplicate events when the same calendar file is imported twice; and deleting a project removes everything inside it. Table names are kept general, so the design works for any team, not just students.
+
+#### API Contract
+
+The frontend and backend communicate through a REST API under `/api` using JSON. A session cookie keeps users logged in, every request inside a project checks membership first, incoming data is validated before saving, and errors share one format. Requests follow the database's structure; for example, `GET /api/projects/:projectId/tasks` loads a project's tasks. We will document all requests with Swagger, so the frontend and backend can be built at the same time.
+
 ### Core Features
 1. **Interactive Calendar & Task Manager:** Integrated view for tracking project deadlines and scheduling team syncs, supporting daily/monthly toggle modes and date filtering.
 2. **Structured Project Decision Board:** A structured project tracker divided into four core categories: *Objectives*, *Decisions*, *Checkpoints/Status*, and *Open Items*.
