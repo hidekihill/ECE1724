@@ -56,10 +56,6 @@ A decision can point to the meeting where it was made, and a checkpoint's progre
 
 The database also blocks common mistakes: no duplicate members, attendees or assignees; only allowed values for roles, statuses and sections; no duplicate events when the same calendar file is imported twice; and deleting a project removes everything inside it. Table names are kept general, so the design works for any team, not just students.
 
-### Attachments
-
-Files are stored in DigitalOcean Spaces, while the database keeps only each file's details and storage location. Before an upload, the backend checks the user's project membership and the file's type and size, then saves the file and its record together, removing the file if the record fails. Downloads use a link that expires after a few minutes, so files are never public.
-
 ### API Contract
 
 The frontend and backend communicate through a REST API under `/api` using JSON. A session cookie keeps users logged in, every request inside a project checks membership first, incoming data is validated before saving, and errors share one format. Requests follow the database's structure; for example, `GET /api/projects/:projectId/tasks` loads a project's tasks. We will document all requests with Swagger, so the frontend and backend can be built at the same time.
