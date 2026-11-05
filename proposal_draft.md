@@ -91,8 +91,8 @@ Calendar is the main view, with project board below it. Pop-ups appear in a corn
 
 ##### File Storage
 Files do not pass through our server. The server only hands out **temporary links** (presigned URLs), which are valid for a few minutes and work for one file.
-1. **Upload:** frontend asks the backend for an upload link. Backend checks that the user belongs to the project and returns the link. The browser sends the file straight to Spaces, then tells the backend it is done, and the backend saves a row in `attachments`.
-2. **Download:** backend checks membership again and returns a download link.
+1. **Upload:** frontend asks the backend for an upload link. Backend checks that the user belongs to the project, and the file's type and size. On success it will return a link, and on failure, removing the file if the record fails. The browser sends the file straight to Spaces, then tells the backend it is done, and the backend saves a row in `attachments`.
+2. **Download:** backend checks membership again and returns a download link. 
 
 This keeps large files off our server. DO Spaces must be set up to accept uploads from our frontend's address.
 
