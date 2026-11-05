@@ -35,7 +35,7 @@ To build a stateful, full-stack web application that unifies interactive calenda
 - **Database & ORM:** PostgreSQL managed via Prisma ORM for relational schema integrity across users, projects, tasks, meetings, and file metadata.
 - **Cloud Storage:** DigitalOcean Spaces (S3-compatible object storage) for hosting shared task attachments, slide decks, and project assets.
 
-### Database Design
+#### Database Design
 
 ![Database diagram](docs/database/er_diagram.png)
 
@@ -56,7 +56,7 @@ A decision can point to the meeting where it was made, and a checkpoint's progre
 
 The database also blocks common mistakes: no duplicate members, attendees or assignees; only allowed values for roles, statuses and sections; no duplicate events when the same calendar file is imported twice; and deleting a project removes everything inside it. Table names are kept general, so the design works for any team, not just students.
 
-### API Contract
+#### API Contract
 
 The frontend and backend communicate through a REST API under `/api` using JSON. A session cookie keeps users logged in, every request inside a project checks membership first, incoming data is validated before saving, and errors share one format. Requests follow the database's structure; for example, `GET /api/projects/:projectId/tasks` loads a project's tasks. We will document all requests with Swagger, so the frontend and backend can be built at the same time.
 
