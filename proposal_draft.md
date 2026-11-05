@@ -29,11 +29,72 @@ While inspired by our team's immediate workflow needs in ECE1724, the platform i
 ### Objectives
 To build a stateful, full-stack web application that unifies interactive calendar scheduling, structured project decision boards, cloud-backed documentation attachments, and real-time status updates across connected clients.
 
-### Technical Stack & Architecture (Option B: Decoupled Frontend & Backend)
-- **Frontend:** React (TypeScript) with Tailwind CSS, leveraging modular UI component structures and external calendar rendering frameworks.
-- **Backend:** Node.js with Express.js (TypeScript) implementing a RESTful API layer for core CRUD operations alongside Socket.IO for event-driven real-time updates.
-- **Database & ORM:** PostgreSQL managed via Prisma ORM for relational schema integrity across users, projects, tasks, meetings, and file metadata.
-- **Cloud Storage:** DigitalOcean Spaces (S3-compatible object storage) for hosting shared task attachments, slide decks, and project assets.
+### Technical Stack & Architecture 
+
+#### Approach
+React frontend (Vite) runs in the browser and talks to an Express backend through a REST API.
+
+Two reasons for this:
+- **Real-time updates:** Socket.IO needs a continuously running server and keeps live connection open to each browser. Express server does this directly.
+- **Parallel work:** once API contract is agreed and written down, frontend and backend members can build their parts separately without waiting on each other.
+
+#### System Overview
+```
+                  ┌──────────────────────────────┐
+                  │   Browser: React frontend    │
+                  │   Calendar · Board · Files   │
+                  └──┬────────────┬───────────┬──┘
+       REST API      │            │ Socket.IO │  upload/download
+       (JSON)        │            │ (live)    │  using a temporary link
+                     ▼            ▼           ▼
+          ┌─────────────────────────┐   ┌──────────────────────┐
+          │    Express backend      │   │  DigitalOcean Spaces │
+          │  create temporary links │──►│   (file storage)     │
+          │  Auth · REST · Socket.IO│   └──────────────────────┘
+          │  Reminder jobs (1 min)  │   
+          └───────────┬─────────────┘   
+                      │ Prisma          
+                      ▼
+          ┌─────────────────────────┐
+          │   PostgreSQL database   │
+          └─────────────────────────┘
+```
+#### Main Components
+- **Frontend:** React, Tailwind CSS(w/ shadcn/ui) for styling and components. FullCalendar draws views and handles drag-to-reschedule.
+- **Backend:** Express routes for projects, tasks, meetings, board items and attachments. Better Auth handles sign-up, login and sessions. 
+A Socket.IO server runs alongside the routes, socket handshake carries the same session cookie, and a reminder job runs every minute (node-cron)
+
+| Requirement | Where it is used |
+|---|---|
+| TypeScript | All frontend and backend code; shared validation rules (zod) |
+| React | Frontend app, FullCalendar |
+| Tailwind + shadcn/ui | Styling, forms, dialogs, pop-ups |
+| PostgreSQL | All app data, through Prisma |
+| Cloud storage | Task and meeting attachments in DigitalOcean Spaces |
+| Express | REST API, auth, Socket.IO, reminder job |
+
+#### Service Flows
+
+##### Key Data
+- **Live updates:** when a member edits a task, meeting or board item, backend saves it and sends a short "this changed" message to everyone viewing that project, using one Socket.IO room per project. Their frontend then reloads just that data. 
+Because server only signals what changed and doesn't send the data itself, this stays simple. 
+- **Reminders:** every minute, reminder job finds meetings and deadlines starting soon that have not been reminded yet. It sends a pop-up to that project's room and marks them as reminded so they are not sent twice.
+- **Access control:** every request checks `project_members`. This one check is reused in three places: API routes, file links, and joining a project's Socket.IO room. Owners can also manage members and delete project.
+
+These come with some trade-offs:
+- **One server, no Redis adapter** Socket.IO rooms work within a single server, which is enough at our scale. Running several servers would need extra infrastructure, which is out of scope.
+- **Last save wins** If two people edit same item, the later save is kept, and live updates show both people result right away. Full live co-editing is out of scope.
+- **Reminders are pop-ups only.** A member who is offline misses pop-up, but sees an "upcoming soon" list when they next open the app.
+
+##### UI/UX
+Calendar is the main view, with project board below it. Pop-ups appear in a corner of the screen. Layout uses responsive Tailwind classes so it works on laptops and phones.
+
+##### File Storage
+Files do not pass through our server. The server only hands out **temporary links** (presigned URLs), which are valid for a few minutes and work for one file.
+1. **Upload:** frontend asks the backend for an upload link. the frontend asks the backend for an upload link. Backend checks that the user belongs to the project and file's type and size are allowed; if not, it rejects the request. Browser then sends the file straight to Spaces, then tells the backend it is done, and the backend saves a row in `attachments`.
+2. **Download:** backend checks membership again and returns a download link. 
+
+This keeps large files off our server. DO Spaces must be set up to accept uploads from our frontend's address.
 
 ### Core Features
 1. **Interactive Calendar & Task Manager:** Integrated view for tracking project deadlines and scheduling team syncs, supporting daily/monthly toggle modes and date filtering.
@@ -41,9 +102,14 @@ To build a stateful, full-stack web application that unifies interactive calenda
 3. **Cloud Asset Attachments:** Direct file upload and linking to specific tasks or meetings, stored securely via DigitalOcean Spaces.
 
 ### Advanced Features
-1. **User Authentication & Role-Based Access:** Email/password session-based authentication distinguishing between Member, TA, and Instructor roles to enforce project access rules.
-2. **Real-Time Live Synchronization (Socket.IO):** Event broadcasting scoped per project room, ensuring live updates for task changes, file attachments, and status modifications across active user sessions.
-3. **Structured File Processing (`.ics` Calendar Parser):** Server-side parsing of uploaded `.ics` calendar files to automatically populate assignment deadlines directly into the shared project calendar.
+1. **User Authentication & Role-Based Access:** Email/password session-based authentication distinguishing between Member and Owner roles to enforce project access rules.
+2. **Real-Time Live Synchronization (Socket.IO):** Live updates and deadline/meeting reminders, broadcast to one room per project (see Service Flows).
+3. **[Stretch Goal] Structured File Processing (`.ics`):** Server-side parsing of uploaded `.ics` calendar files to automatically populate assignment deadlines directly into the shared project calendar.
+
+### Scope and Feasibility
+Existing libraries (FullCalendar, Socket.IO, Better Auth) will handle the hardest parts like calendar UI, auth and live connections.
+Workload is split among 4 team members, and since `.ics` comes after our 2 required advanced features, it's a stretch goal which we can
+evaluate during mid-checkin.
 
 ---
 
@@ -52,16 +118,16 @@ To build a stateful, full-stack web application that unifies interactive calenda
 ### Development Milestones
 - **Phase 1 (Week 1):** Repository setup, PostgreSQL database schema modeling via Prisma, Docker local environment configuration, and DigitalOcean Spaces storage endpoint integration.
 - **Phase 2 (Week 2):** Backend REST API endpoints, session authentication middleware, and baseline frontend calendar layout setup.
-- **Phase 3 (Week 3):** Socket.IO integration for live project rooms, `.ics` file parsing micro-logic, and Project Board state management.
+- **Phase 3 (Week 3):** Socket.IO integration for live project rooms, `.ics` file parsing micro-logic (if time permits), and Project Board state management.
 - **Phase 4 (Week 4–5):** End-to-end integration, Tailwind CSS styling polish, edge-case testing, and final presentation preparation.
 
 ### In-Scope vs. Out-of-Scope
-- **In-Scope:** Core calendar views, project decision board, role-based auth, Socket.IO live notifications, DigitalOcean file storage, and `.ics` file ingestion.
+- **In-Scope:** Core calendar views, project decision board, role-based auth, Socket.IO live notifications, DigitalOcean file storage, and `.ics` file ingestion as stretch.
 - **Out-of-Scope:** Live multi-user text co-editing, external Google/Outlook live API sync, per-user timezone conversions, and built-in video conferencing.
 
 ### Detailed Team Responsibilities
 - **Hideki Hill:** Frontend calendar UI implementation, component layout design, and frontend calendar framework integration.
-- **Son Tung Le:** Backend authentication, session security middleware, system architecture coordination, and `.ics` parser implementation.
+- **Son Tung Le:** Backend authentication, session security middleware, system architecture coordination, and `.ics` parser implementation (stretch).
 - **Hira Irfan:** Database schema design (Prisma/PostgreSQL), API contract specification, and DigitalOcean Spaces cloud backend integration.
 - **Muhammad Ozair:** Real-time event architecture, Socket.IO room handling, live notification pop-ups, and project plan tracking.
 
