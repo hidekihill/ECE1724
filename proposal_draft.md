@@ -108,7 +108,7 @@ This keeps large files off our server. DO Spaces must be set up to accept upload
 
 ### Scope and Feasibility
 
-Existing libraries (FullCalendar, Socket.IO, Better Auth) will cover the advanced features integration and difficult UI build.
+Existing libraries (FullCalendar, Socket.IO, Better Auth) will handle the hardest parts like calendar UI, auth and live connections.
 Workload is split among 4 team members, and since `.ics` comes after our 2 required advanced features, it's a stretch goal which we can
 evaluate during mid-checkin.
 ---
