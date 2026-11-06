@@ -35,7 +35,7 @@ The primary objective of the project is to build a stateful, full-stack web appl
 React frontend (Vite) runs in the browser and talks to an Express backend through a REST API.
 
 Two reasons for this:
-- **Real-time updates:** Socket.IO needs a continuously running server and keeps live connection open to each browser. Express server does this directly.
+- **Real-time updates:** Socket.IO needs a long-running server holding open connections, which Express provides.
 - **Parallel work:** once API contract is agreed and written down, frontend and backend members can build their parts separately without waiting on each other.
 
 #### System Overview
@@ -66,10 +66,10 @@ A Socket.IO server runs alongside the routes, socket handshake carries the same 
 
 | Requirement | Where it is used |
 |---|---|
-| TypeScript | All frontend and backend code; shared validation rules (zod) |
+| TypeScript | Frontend and backend code |
 | React | Frontend app, FullCalendar |
 | Tailwind + shadcn/ui | Styling, forms, dialogs, pop-ups |
-| PostgreSQL | All app data, through Prisma |
+| PostgreSQL | App data through Prisma |
 | Cloud storage | Task and meeting attachments in DigitalOcean Spaces |
 | Express | REST API, auth, Socket.IO, reminder job |
 
@@ -77,7 +77,7 @@ A Socket.IO server runs alongside the routes, socket handshake carries the same 
 
 ##### Key Data
 - **Live updates:** when a member edits a task, meeting or board item, backend saves it and sends a short "this changed" message to everyone viewing that project, using one Socket.IO room per project. Their frontend then reloads just that data. 
-Because server only signals what changed and doesn't send the data itself, this stays simple. 
+Sending only a signal keeps this simple. 
 - **Reminders:** every minute, reminder job finds meetings and deadlines starting soon that have not been reminded yet. It sends a pop-up to that project's room and marks them as reminded so they are not sent twice.
 - **Access control:** every request checks `project_members`. This one check is reused in three places: API routes, file links, and joining a project's Socket.IO room. Owners can also manage members and delete project.
 
@@ -91,7 +91,7 @@ Calendar is the main view, with project board below it. Pop-ups appear in a corn
 
 ##### File Storage
 Files do not pass through our server. The server only hands out **temporary links** (presigned URLs), which are valid for a few minutes and work for one file.
-1. **Upload:** frontend asks the backend for an upload link. Backend checks that the user belongs to the project and file's type and size are allowed; if not, it rejects the request. Browser then sends the file straight to Spaces, then tells the backend it is done, and the backend saves a row in `attachments`.
+1. **Upload:** backend checks user belongs to the project and file's type and size are allowed then return a link; if not, it rejects the request. Browser then sends the file straight to Spaces, then tells the backend it is done, and the backend saves a row in `attachments`.
 2. **Download:** backend checks membership again and returns a download link. 
 
 This keeps large files off our server. DO Spaces must be set up to accept uploads from our frontend's address.
