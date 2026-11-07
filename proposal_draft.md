@@ -18,7 +18,6 @@ Engineering and student project teams frequently struggle with fragmented toolin
 ### Target Users & Scope
 - **Student Project Teams:** Core end-users needing an all-in-one workspace to coordinate deliverables, schedule meetings, log architecture decisions, and track tasks within tight term timelines.
 - **Software & Engineering Teams:** Professional engineering groups who require a lightweight, stateful dashboard for tracking project checkpoints, decision logs, and shared documentation.
-- **Course Instructors & TAs:** Stakeholders who require transparent visibility into team progress, task distribution, and historical decision-making without needing access to private internal chats.
 
 Collaboration continues to be a fundamental and everyday part of professional work, and learning to collaborate effectively through team projects at school is critical. Student teams should focus on learning how to do so without having to allocate significant time and energy to navigating advanced tools; a lightweight, core function-focused platform is ideal to support students in collaborative work. While inspired by our team's immediate workflow needs in ECE1724, the platform is designed to scale to general software development and cross-functional team project management.
 
@@ -27,7 +26,7 @@ Collaboration continues to be a fundamental and everyday part of professional wo
 ## 2. Objectives, Architecture, and Key Features
 
 ### Objectives
-The primary objective of the project is to build a stateful, full-stack web application that unifies interactive calendar scheduling, structured project decision boards, cloud-backed documentation attachments, and real-time status updates across connected clients.
+Our objective is to build a stateful, full-stack web application that unifies interactive calendar scheduling, structured project decision boards, cloud-backed documentation attachments, and real-time status updates across connected clients.
 
 ### Technical Stack & Architecture 
 
@@ -44,16 +43,16 @@ Two reasons for this:
                   │   Browser: React frontend    │
                   │   Calendar · Board · Files   │
                   └──┬────────────┬───────────┬──┘
-       REST API      │            │ Socket.IO │  upload/download
+       REST API      │            ▲ Socket.IO │  upload/download
        (JSON)        │            │ (live)    │  using a temporary link
                      ▼            ▼           ▼
           ┌─────────────────────────┐   ┌──────────────────────┐
           │    Express backend      │   │  DigitalOcean Spaces │
-          │  create temporary links │──►│   (file storage)     │
-          │  Auth · REST · Socket.IO│   └──────────────────────┘
-          │  Reminder jobs (1 min)  │   
-          └───────────┬─────────────┘   
-                      │ Prisma          
+          │  Auth · REST · Socket.IO│   │   (file storage)     │
+          │  Signs temporary links  │   └──────────────────────┘
+          │  Reminder job (1 min)   │
+          └───────────┬─────────────┘
+                      │ Prisma
                       ▼
           ┌─────────────────────────┐
           │   PostgreSQL database   │
@@ -81,9 +80,9 @@ Sending only a signal keeps this simple.
 - **Reminders:** every minute, reminder job finds meetings and deadlines starting soon that have not been reminded yet. It sends a pop-up to that project's room and marks them as reminded so they are not sent twice.
 - **Access control:** every request checks `project_members`. This one check is reused in three places: API routes, file links, and joining a project's Socket.IO room. Owners can also manage members and delete project.
 
-These come with some trade-offs:
-- **One server, no Redis adapter** Socket.IO rooms work within a single server, which is enough at our scale. Running several servers would need extra infrastructure, which is out of scope.
-- **Last save wins** If two people edit same item, the later save is kept, and live updates show both people result right away. Full live co-editing is out of scope.
+##### Trade-offs
+- **One server, no Redis adapter.** Socket.IO rooms work within a single server, which is enough at our scale. Running several servers would need extra infrastructure, which is out of scope.
+- **Last save wins.** If two people edit same item, the later save is kept, and live updates show both people result right away. Full live co-editing is out of scope.
 - **Reminders are pop-ups only.** A member who is offline misses pop-up, but sees an "upcoming soon" list when they next open the app.
 
 ##### UI/UX
@@ -94,7 +93,7 @@ Files do not pass through our server. The server only hands out **temporary link
 1. **Upload:** backend checks user belongs to the project and file's type and size are allowed then return a link; if not, it rejects the request. Browser then sends the file straight to Spaces, then tells the backend it is done, and the backend saves a row in `attachments`.
 2. **Download:** backend checks membership again and returns a download link. 
 
-This keeps large files off our server. DO Spaces must be set up to accept uploads from our frontend's address.
+DO Spaces must be set up to accept uploads from our frontend's address.
 
 #### Database Design
 
@@ -113,13 +112,13 @@ All app data lives in PostgreSQL, managed with Prisma, and everyone runs the sam
 | board_items | Board entries in four sections: objectives, decisions, checkpoints and open items |
 | attachments | File details and where each file is stored |
 
-A decision can point to the meeting where it was made, and a checkpoint's progress ("7 of 10 done") is counted from its linked tasks, so it is never out of date. Each attachment belongs to either one task or one meeting. A scheduled job sends reminders and records the time on the task or meeting, so nothing is reminded twice.
+A decision can point to the meeting where it was made, and a checkpoint's progress ("7 of 10 done") is counted from its linked tasks, so it is never out of date. Each attachment belongs to either one task or one meeting.
 
-The database also blocks common mistakes: no duplicate members, attendees or assignees; only allowed values for roles, statuses and sections; no duplicate events when the same calendar file is imported twice; and deleting a project removes everything inside it. Table names are kept general, so the design works for any team, not just students.
+The database also blocks common mistakes: no duplicate members, attendees or assignees; only allowed values for roles, statuses and sections; no duplicate events when the same calendar file is imported twice; and deleting a project removes everything inside it.
 
 #### API Contract
 
-The frontend and backend communicate through a REST API under `/api` using JSON. A session cookie keeps users logged in, every request inside a project checks membership first, incoming data is validated before saving, and errors share one format. Requests follow the database's structure; for example, `GET /api/projects/:projectId/tasks` loads a project's tasks. We will document all requests with Swagger, so the frontend and backend can be built at the same time.
+The frontend and backend communicate through a REST API under `/api` using JSON. Incoming data is validated before saving, and errors share one format. Requests follow the database's structure; for example, `GET /api/projects/:projectId/tasks` loads a project's tasks. We will document all requests with Swagger, so the frontend and backend can be built at the same time.
 
 ### Core Features
 1. **Interactive Calendar & Task Manager:** Integrated view for tracking project deadlines and scheduling team syncs, supporting daily/monthly toggle modes and date filtering.
@@ -127,7 +126,7 @@ The frontend and backend communicate through a REST API under `/api` using JSON.
 3. **Cloud Asset Attachments:** Direct file upload and linking to specific tasks or meetings, stored securely via DigitalOcean Spaces.
 
 ### Advanced Features
-1. **User Authentication & Role-Based Access:** Email/password session-based authentication distinguishing between Member and Owner roles to enforce project access rules.
+1. **User Authentication & Role-Based Access:** Email/password sessions with per-project owner/member roles (see Access control).
 2. **Real-Time Live Synchronization (Socket.IO):** Live updates and deadline/meeting reminders, broadcast to one room per project (see Service Flows).
 3. **[Stretch Goal] Structured File Processing (`.ics`):** Server-side parsing of uploaded `.ics` calendar files to automatically populate assignment deadlines directly into the shared project calendar.
 
@@ -147,7 +146,7 @@ evaluate during mid-checkin.
 - **Phase 4 (Week 4–5):** End-to-end integration, Tailwind CSS styling polish, edge-case testing, and final presentation preparation.
 
 ### In-Scope vs. Out-of-Scope
-- **In-Scope:** Core calendar views, project decision board, role-based auth, Socket.IO live notifications, DigitalOcean file storage, and `.ics` file ingestion as stretch.
+- **In-Scope:** All features in Section 2; `.ics` import is a stretch goal.
 - **Out-of-Scope:** Live multi-user text co-editing, external Google/Outlook live API sync, per-user timezone conversions, and built-in video conferencing.
 
 ### Detailed Team Responsibilities
