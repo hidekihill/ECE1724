@@ -152,14 +152,15 @@ Workload is split among 4 team members, and since `.ics` comes after our 2 requi
 - **Hira Irfan:** Database schema design (Prisma/PostgreSQL), API contract specification, and DigitalOcean Spaces cloud backend integration.
 - **Muhammad Ozair:** Real-time event architecture, Socket.IO room handling, live notification pop-ups, and project plan tracking.
 
----
+**Integration and risks:** The Prisma schema and Swagger contract come first, so frontend and real-time work proceed in parallel; changes merge through reviewed PRs. Main risks: Socket.IO auth and .ics edge cases, hence .ics as a stretch goal.
 
 ## 4. Team Reasoning and AI-Assisted Exploration
 
 ### 4.1 Initial Team Reasoning
 - **Problem Framing:** We initially understood the problem to be the lack of a simple, yet fully-integrated project dashboard/home/landing for team members to convene, schedule, and divide work. We aim to solve this problem by building an application with a fast backend, and a simple frontend for clarity. Specifically, our solution is a collaborative workspace including a shared calendar, task assignment, file storage, decision tracing, and integration between all components.
-- **Architecture Choice:** We selected a decoupled React + Express backend (Option B) rather than one full-stack framework. Decoupling ensures a clear separation of concerns via a well-defined API contract, giving us granular control over Socket.IO connection persistent rooms and server-side file handling.
-- **Scope Discipline:** During team discussions, we explicitly prioritized core usability (task assignment, decision tracking, calendar synchronization) avoiding feature creep including live chat or video conferencing, ensuring high quality on selected deliverables. 
+- **Architecture Choice:** We selected a decoupled React + Express backend (Option B) rather than one full-stack framework. Decoupling ensures a clear separation of concerns via a well-defined API contract, giving us granular control over Socket.IO connection persistent rooms and file access control handling.
+- **Scope Discipline:** During team discussions, we explicitly prioritized core usability (task assignment, decision tracking, calendar synchronization) avoiding feature creep including live chat or video conferencing, ensuring high quality on selected deliverables.
+- **Open Questions:** Should live updates use WebSockets or SSE? Will drag-to-reschedule stay consistent with live updates? How should .ics imports handle time zones?
 
 ### 4.2 AI-Assisted Exploration & Decisions
 - **Real-Time Scaling Evaluation:** We consulted AI tools regarding WebSockets vs. Server-Sent Events (SSE) for multi-user project boards. The AI initially suggested incorporating Redis for pub/sub message distribution across socket instances.
