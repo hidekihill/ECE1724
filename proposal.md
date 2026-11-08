@@ -13,9 +13,9 @@
 ## 1. Motivation
 
 ### Problem Statement
-Engineering and student project teams frequently struggle with fragmented tooling. Deadlines are buried in course management portals like Quercus, file deliverables are scattered across cloud drives, and task assignment boards operate completely isolated from scheduling calendars and real-time team communication. This fragmentation forces continuous context-switching, leading to missed milestones, untracked asset changes, poor visibility of team progress, and overall inefficiency. Furthermore, teams lack a dedicated mechanism to maintain a clear audit trail of structural project decisions over time. Existing tools (e.g. GitHub, Microsoft Outlook) tend to have a plethora of features spanning different project needs; smaller teams and students may become overwhelmed by the number of advanced features and the question of whether to use them. A lean tool consisting of core scheduling, task, and decision-making features is needed for smaller teams and less complicated projects.
+Student and engineering teams coordinate work across disconnected tools: deadlines in Quercus, files in cloud drives, and tasks on separate boards. A changed deadline or attachment can leave teammates working from outdated information, while project decisions lack a shared record. Existing tools such as GitHub and Outlook support parts of this workflow, but teams must connect scheduling, task ownership, and decision history themselves. Our project brings these functions into a lightweight workspace, reducing context-switching and making responsibilities, upcoming milestones, and supporting files visible together.
 
-Collaboration continues to be fundamental to everyday professional work across industries, and learning to collaborate effectively through team projects at school is critical. Student teams should focus on learning how to collaborate without struggling to navigate advanced tools; a lightweight, core function-focused platform is ideal to support students in collaborative work. While inspired by our team's immediate workflow needs in ECE1724, the platform is designed to scale to general software development and cross-functional team project management.
+Inspired by our ECE1724 workflow, the platform will help student teams coordinate work without navigating a large suite of unrelated features. The same calendar, task, and decision-tracking workflow can also support small engineering teams.
 
 ### Target Users & Scope
 - **Student Project Teams:** Core end-users needing an all-in-one workspace to coordinate deliverables, schedule meetings, log architecture decisions, and track tasks within tight term timelines.
@@ -112,7 +112,7 @@ All app data lives in PostgreSQL, managed with Prisma, and everyone runs the sam
 
 A decision can point to the meeting where it was made, and a checkpoint's progress ("7 of 10 done") is counted from its linked tasks, so it is never out of date. Each attachment belongs to either one task or one meeting.
 
-The database also blocks common mistakes: no duplicate members, attendees or assignees; only allowed values for roles, statuses and sections; no duplicate events when the same calendar file is imported twice; and deleting a project removes everything inside it.
+The database also blocks common mistakes: no duplicate members, attendees or assignees; only allowed values for roles, statuses and sections; and deleting a project removes everything inside it. If `.ics` import is implemented, duplicate imports will not create duplicate events.
 
 #### API Contract
 
@@ -137,24 +137,25 @@ Workload is split among 4 team members, and since `.ics` comes after our 2 requi
 ## 3. Project Plan and Team Responsibilities
 
 ### Development Milestones
-- **Phase 1 (Week 1):** Repository setup, PostgreSQL database schema modeling via Prisma, Docker local environment configuration, and DigitalOcean Spaces storage endpoint integration.
-- **Phase 2 (Week 2):** Backend REST API endpoints, session authentication middleware, and baseline frontend calendar layout setup.
-- **Phase 3 (Week 3):** Socket.IO integration for live project rooms, `.ics` file parsing micro-logic (if time permits), and Project Board state management.
-- **Phase 4 (Week 4–5):** End-to-end integration, Tailwind CSS styling polish, edge-case testing, and final presentation preparation.
+Weeks begin November 9.
+- **Phase 1 (Week 1):** Agree Prisma schema and Swagger contracts; configure Docker, authentication, and DigitalOcean Spaces.
+- **Phase 2 (Week 2):** Implement REST routes, calendar and board interfaces, attachments, and Socket.IO authorization; begin feature integration.
+- **Phase 3 (Week 3, by November 26):** Complete all core requirements, verify integrated workflows and live updates, and prepare demo-ready functionality and presentation slides.
+- **Phase 4 (through December 6):** Finish advanced-feature work, polish styling, test edge cases, and complete final documentation and video. Attempt `.ics` only after essential functionality is stable.
 
 ### In-Scope vs. Out-of-Scope
 - **In-Scope:** All features in Section 2; `.ics` import is a stretch goal.
 - **Out-of-Scope:** Live multi-user text co-editing, external Google/Outlook live API sync, per-user timezone conversions, and built-in video conferencing.
 
 ### Detailed Team Responsibilities
-- **Hideki Hill:** Frontend calendar UI implementation, component layout design, frontend calendar framework integration, and project board UI.
-- **Son Tung Le:** Backend authentication, session security middleware, system architecture coordination, and `.ics` parser implementation (stretch).
-- **Hira Irfan:** Database schema design (Prisma/PostgreSQL), API contract specification, and DigitalOcean Spaces cloud backend integration.
+- **Hideki Hill:** Frontend calendar UI implementation, component layout design, frontend calendar framework integration, and project board UI; task, meeting, and board REST routes.
+- **Son Tung Le:** Backend authentication, session security middleware, project/membership REST routes, system architecture coordination, and `.ics` parser implementation (stretch).
+- **Hira Irfan:** Database schema design (Prisma/PostgreSQL), API contract specification, attachment REST routes, and DigitalOcean Spaces cloud backend integration.
 - **Muhammad Ozair:** Real-time event architecture, Socket.IO room handling, live notification pop-ups, and project plan tracking.
 
----
+**Integration, Dependencies, and Risks:** Prisma and Swagger establish shared data structures before feature integration. Authentication and membership checks precede protected routes, file links, and Socket.IO rooms. We will merge through reviewed PRs and test a shared workflow: sign in, create a task, attach a file, and confirm another client receives the update. Socket.IO authorization will be tested early with member and non-member accounts. `.ics` remains optional if core integration takes longer than expected.
 
-**Integration and risks:** The Prisma schema and Swagger contract come first, so frontend and real-time work proceed in parallel; changes merge through reviewed PRs. Main risks: Socket.IO auth and .ics edge cases, hence .ics as a stretch goal.
+---
 
 ## 4. Initial Team Reasoning and AI-Assisted Exploration
 
