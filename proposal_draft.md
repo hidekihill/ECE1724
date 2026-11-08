@@ -60,7 +60,7 @@ Two reasons for this:
           └─────────────────────────┘
 ```
 #### Main Components
-- **Frontend:** React, Tailwind CSS(with shadcn/ui) for styling and components. Responsive design implemented with FullCalendar for drawing views and handling drag-to-reschedule.
+- **Frontend:** React, Tailwind CSS(with shadcn/ui) for styling and components. FullCalendar draws views and handles drag-to-reschedule; the layout is responsive with Tailwind.
 - **Backend:** Express routes for projects, tasks, meetings, board items and attachments. Better Auth handles sign-up, login and sessions. 
 A Socket.IO server runs alongside the routes, socket handshake carries the same session cookie, and a reminder job runs every minute (node-cron)
 
@@ -119,7 +119,7 @@ The database also blocks common mistakes: no duplicate members, attendees or ass
 The frontend and backend communicate through a REST API under `/api` using JSON. Incoming data is validated before saving, and errors share one format. Requests follow the database's structure; for example, `GET /api/projects/:projectId/tasks` loads a project's tasks. We will document all requests with Swagger, so the frontend and backend can be built at the same time.
 
 ### Core Features
-1. **Interactive Calendar & Task Manager:** Integrated view for tracking project deadlines and scheduling team syncs, supporting daily/monthly toggle modes and date filtering.
+1. **Interactive Calendar & Task Manager:** Integrated view for tracking project deadlines and scheduling meetings with selected members, supporting daily/monthly toggle modes, date filtering, attendee overlap warnings, and deadline/meeting reminders.
 2. **Structured Project Decision Board:** A structured project tracker divided into four core categories: *Objectives*, *Decisions*, *Checkpoints/Status*, and *Open Items*.
 3. **Cloud Asset Attachments:** Direct file upload and linking to specific tasks or meetings, stored securely via DigitalOcean Spaces.
 
@@ -147,7 +147,7 @@ Workload is split among 4 team members, and since `.ics` comes after our 2 requi
 - **Out-of-Scope:** Live multi-user text co-editing, external Google/Outlook live API sync, per-user timezone conversions, and built-in video conferencing.
 
 ### Detailed Team Responsibilities
-- **Hideki Hill:** Frontend calendar UI implementation, component layout design, and frontend calendar framework integration.
+- **Hideki Hill:** Frontend calendar UI implementation, component layout design, frontend calendar framework integration, and project board UI.
 - **Son Tung Le:** Backend authentication, session security middleware, system architecture coordination, and `.ics` parser implementation (stretch).
 - **Hira Irfan:** Database schema design (Prisma/PostgreSQL), API contract specification, and DigitalOcean Spaces cloud backend integration.
 - **Muhammad Ozair:** Real-time event architecture, Socket.IO room handling, live notification pop-ups, and project plan tracking.
