@@ -97,8 +97,6 @@ DO Spaces must be set up to accept uploads from our frontend's address.
 
 #### Database Design
 
-![Database diagram](docs/database/er_diagram.png)
-
 All app data lives in PostgreSQL, managed with Prisma, and everyone runs the same database in Docker during development. User accounts, passwords and sessions are handled by Better Auth, which creates its own tables, and our tables link to its `user` table. Every item belongs to a project, so each team only sees its own data. Times are stored in UTC.
 
 | Table | Keeps track of |
