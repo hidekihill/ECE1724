@@ -15,11 +15,12 @@
 ### Problem Statement
 Engineering and student project teams frequently struggle with fragmented tooling. Deadlines are buried in course management portals like Quercus, file deliverables are scattered across cloud drives, and task assignment boards operate completely isolated from scheduling calendars and real-time team communication. This fragmentation forces continuous context-switching, leading to missed milestones, untracked asset changes, poor visibility of team progress, and overall inefficiency. Furthermore, teams lack a dedicated mechanism to maintain a clear audit trail of structural project decisions over time. Existing tools (e.g. GitHub, Microsoft Outlook) tend to have a plethora of features spanning different project needs; smaller teams and students may become overwhelmed by the number of advanced features and the question of whether to use them. A lean tool consisting of core scheduling, task, and decision-making features is needed for smaller teams and less complicated projects.
 
+Collaboration continues to be fundamental to everyday professional work across industries, and learning to collaborate effectively through team projects at school is critical. Student teams should focus on learning how to collaborate without struggling to navigate advanced tools; a lightweight, core function-focused platform is ideal to support students in collaborative work. While inspired by our team's immediate workflow needs in ECE1724, the platform is designed to scale to general software development and cross-functional team project management.
+
 ### Target Users & Scope
 - **Student Project Teams:** Core end-users needing an all-in-one workspace to coordinate deliverables, schedule meetings, log architecture decisions, and track tasks within tight term timelines.
 - **Software & Engineering Teams:** Professional engineering groups who require a lightweight, stateful dashboard for tracking project checkpoints, decision logs, and shared documentation.
 
-Collaboration continues to be a fundamental and everyday part of professional work, and learning to collaborate effectively through team projects at school is critical. Student teams should focus on learning how to do so without having to allocate significant time and energy to navigating advanced tools; a lightweight, core function-focused platform is ideal to support students in collaborative work. While inspired by our team's immediate workflow needs in ECE1724, the platform is designed to scale to general software development and cross-functional team project management.
 
 ---
 
@@ -31,7 +32,7 @@ Our objective is to build a stateful, full-stack web application that unifies in
 ### Technical Stack & Architecture 
 
 #### Approach
-React frontend (Vite) runs in the browser and talks to an Express backend through a REST API.
+Separate frontend and backend: React (Vite) runs in the browser and talks to Express through REST APIs.
 
 Two reasons for this:
 - **Real-time updates:** Socket.IO needs a long-running server holding open connections, which Express provides.
@@ -59,24 +60,23 @@ Two reasons for this:
           └─────────────────────────┘
 ```
 #### Main Components
-- **Frontend:** React, Tailwind CSS(w/ shadcn/ui) for styling and components. FullCalendar draws views and handles drag-to-reschedule.
+- **Frontend:** React, Tailwind CSS(with shadcn/ui) for styling and components. Responsive design implemented with FullCalendar for drawing views and handling drag-to-reschedule.
 - **Backend:** Express routes for projects, tasks, meetings, board items and attachments. Better Auth handles sign-up, login and sessions. 
 A Socket.IO server runs alongside the routes, socket handshake carries the same session cookie, and a reminder job runs every minute (node-cron)
 
-| Requirement | Where it is used |
+| Core Technical Requirement | Where it is used |
 |---|---|
 | TypeScript | Frontend and backend code |
 | React | Frontend app, FullCalendar |
 | Tailwind + shadcn/ui | Styling, forms, dialogs, pop-ups |
-| PostgreSQL | App data through Prisma |
+| PostgreSQL | Relational app data through Prisma |
 | Cloud storage | Task and meeting attachments in DigitalOcean Spaces |
 | Express | REST API, auth, Socket.IO, reminder job |
 
 #### Service Flows
 
 ##### Key Data
-- **Live updates:** when a member edits a task, meeting or board item, backend saves it and sends a short "this changed" message to everyone viewing that project, using one Socket.IO room per project. Their frontend then reloads just that data. 
-Sending only a signal keeps this simple. 
+- **Live updates:** when a member edits a task, meeting or board item, backend saves it and sends a short "this changed" message to everyone viewing that project, using one Socket.IO room per project. Their frontend then reloads just that data. Sending only a signal keeps this simple. 
 - **Reminders:** every minute, reminder job finds meetings and deadlines starting soon that have not been reminded yet. It sends a pop-up to that project's room and marks them as reminded so they are not sent twice.
 - **Access control:** every request checks `project_members`. This one check is reused in three places: API routes, file links, and joining a project's Socket.IO room. Owners can also manage members and delete project.
 
@@ -130,8 +130,7 @@ The frontend and backend communicate through a REST API under `/api` using JSON.
 
 ### Scope and Feasibility
 Existing libraries (FullCalendar, Socket.IO, Better Auth) will handle the hardest parts like calendar UI, auth and live connections.
-Workload is split among 4 team members, and since `.ics` comes after our 2 required advanced features, it's a stretch goal which we can
-evaluate during mid-checkin.
+Workload is split among 4 team members, and since `.ics` comes after our 2 required advanced features, it's a stretch goal which we can evaluate during mid-checkin.
 
 ---
 
@@ -159,8 +158,8 @@ evaluate during mid-checkin.
 
 ### 4.1 Initial Team Reasoning
 - **Problem Framing:** We initially understood the problem to be the lack of a simple, yet fully-integrated project dashboard/home/landing for team members to convene, schedule, and divide work. We aim to solve this problem by building an application with a fast backend, and a simple frontend for clarity. Specifically, our solution is a collaborative workspace including a shared calendar, task assignment, file storage, decision tracing, and integration between all components.
-- **Architecture Choice:** We selected a decoupled React + Express backend (Option B) rather than a monolithic full-stack framework. Decoupling ensures a clear separation of concerns via a well-defined API contract, giving us granular control over Socket.IO connection persistent rooms and server-side file handling.
-- **Scope Discipline:** During team discussions, we explicitly prioritized core usability (task assignment, decision tracking, calendar synchronization) avoiding feature creep including live chat or video conferencing, ensuring high quality on selected deliverables.
+- **Architecture Choice:** We selected a decoupled React + Express backend (Option B) rather than one full-stack framework. Decoupling ensures a clear separation of concerns via a well-defined API contract, giving us granular control over Socket.IO connection persistent rooms and server-side file handling.
+- **Scope Discipline:** During team discussions, we explicitly prioritized core usability (task assignment, decision tracking, calendar synchronization) avoiding feature creep including live chat or video conferencing, ensuring high quality on selected deliverables. 
 
 ### 4.2 AI-Assisted Exploration & Decisions
 - **Real-Time Scaling Evaluation:** We consulted AI tools regarding WebSockets vs. Server-Sent Events (SSE) for multi-user project boards. The AI initially suggested incorporating Redis for pub/sub message distribution across socket instances.
