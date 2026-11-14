@@ -74,3 +74,7 @@ Other Features:
 
 ## Out of Scope
 Recurring meetings, Google Calendar sync, email notifications, live co-editing, per-user timezones, instant messaging platform.
+
+## Real-time implementation
+
+See [the real-time integration guide](docs/realtime.md) for event contracts, setup, tests, and the authentication/database/frontend work still required.
