@@ -9,6 +9,10 @@ cp .env.example .env     # adjust values if needed
 npm run db:up            # start Postgres in Docker (host port 5433 by default)
 npm run db:psql          # optional: open a psql shell to check the connection
 npm run db:down          # stop the database (data is kept in the pgdata volume)
+
+npm install              # install dependencies for all workspaces
+npm run dev:server       # start the Express server on http://localhost:3000
+curl localhost:3000/api/health   # should print {"status":"ok"}
 ```
 
 ## Core Features
