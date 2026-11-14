@@ -1,6 +1,16 @@
 # ECE1724
 This repository is the main workspace for ECE1724 final project. Team members can freely edit this document to add potential features, technology, or brainstorm.
 
+## Run Locally
+Requires Node.js and Docker.
+
+```bash
+cp .env.example .env     # adjust values if needed
+npm run db:up            # start Postgres in Docker (host port 5433 by default)
+npm run db:psql          # optional: open a psql shell to check the connection
+npm run db:down          # stop the database (data is kept in the pgdata volume)
+```
+
 ## Core Features
 - **Calendar (main view):** tasks (with deadlines) and meetings for each project. Drag to reschedule. In a month-view, hovering over a given day displays a larger list of action items, deadlines, and attachments.
 - **Project board (below the calendar):** 4 fixed sections: Objectives, Decisions, Checkpoints/Status, Open Items. Each is a list of items, not free-form canvas.
