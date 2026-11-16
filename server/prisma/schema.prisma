@@ -30,6 +30,12 @@ model User {
   sessions Session[]
   accounts Account[]
 
+  // Links to the app tables below
+  projectMembers     ProjectMember[]
+  taskAssignments    TaskAssignee[]
+  meetingAttendances MeetingAttendee[]
+  attachments        Attachment[]
+
   @@map("user")
 }
 
@@ -87,4 +93,174 @@ model Verification {
 
 // ---------------------------------------------------------------------------
 // App tables (projects, tasks, meetings, ...) go below.
+//
+// Every item belongs to a project, so each team only sees its own data.
+// Deleting a project deletes everything inside it (onDelete: Cascade).
+// App times are stored as UTC timestamps (timestamptz).
 // ---------------------------------------------------------------------------
+
+enum MemberRole {
+  owner
+  member
+
+  @@map("member_role")
+}
+
+enum TaskStatus {
+  todo
+  in_progress
+  done
+
+  @@map("task_status")
+}
+
+enum BoardSection {
+  objective
+  decision
+  checkpoint
+  open_item
+
+  @@map("board_section")
+}
+
+// A team's project, with optional start and end dates.
+model Project {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?
+  startDate   DateTime? @map("start_date") @db.Date
+  endDate     DateTime? @map("end_date") @db.Date
+
+  members    ProjectMember[]
+  tasks      Task[]
+  meetings   Meeting[]
+  boardItems BoardItem[]
+
+  @@map("projects")
+}
+
+// Who is in each project, and their role. One row per person per project.
+model ProjectMember {
+  userId    String     @map("user_id")
+  projectId Int        @map("project_id")
+  role      MemberRole @default(member)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, projectId])
+  @@index([projectId])
+  @@map("project_members")
+}
+
+// A task with a deadline. A task can count towards one checkpoint on the board.
+model Task {
+  id           Int        @id @default(autoincrement())
+  projectId    Int        @map("project_id")
+  checkpointId Int?       @map("checkpoint_id")
+  title        String
+  deadline     DateTime   @db.Timestamptz(3)
+  status       TaskStatus @default(todo)
+  remindedAt   DateTime?  @map("reminded_at") @db.Timestamptz(3)
+  importId     String?    @map("import_id")
+
+  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  checkpoint  BoardItem?     @relation(fields: [checkpointId], references: [id], onDelete: SetNull)
+  assignees   TaskAssignee[]
+  attachments Attachment[]
+
+  // The same calendar file imported twice does not create duplicate tasks
+  @@unique([projectId, importId])
+  @@index([projectId, deadline])
+  @@index([checkpointId])
+  @@map("tasks")
+}
+
+// Who works on each task. A task can be shared by several people.
+model TaskAssignee {
+  taskId Int    @map("task_id")
+  userId String @map("user_id")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+  @@index([userId])
+  @@map("task_assignees")
+}
+
+// A meeting with a start and end time.
+model Meeting {
+  id         Int       @id @default(autoincrement())
+  projectId  Int       @map("project_id")
+  title      String
+  startTime  DateTime  @map("start_time") @db.Timestamptz(3)
+  endTime    DateTime  @map("end_time") @db.Timestamptz(3)
+  remindedAt DateTime? @map("reminded_at") @db.Timestamptz(3)
+  importId   String?   @map("import_id")
+
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  attendees   MeetingAttendee[]
+  decisions   BoardItem[]
+  attachments Attachment[]
+
+  // The same calendar file imported twice does not create duplicate meetings
+  @@unique([projectId, importId])
+  @@index([projectId, startTime])
+  @@map("meetings")
+}
+
+// Who attends each meeting. Used to warn about overlapping meetings.
+model MeetingAttendee {
+  meetingId Int    @map("meeting_id")
+  userId    String @map("user_id")
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([meetingId, userId])
+  @@index([userId])
+  @@map("meeting_attendees")
+}
+
+// An entry on the project board, in one of four sections.
+// A decision can point to the meeting where it was made.
+// A checkpoint's progress ("7 of 10 done") is counted from its linked tasks.
+model BoardItem {
+  id        Int          @id @default(autoincrement())
+  projectId Int          @map("project_id")
+  meetingId Int?         @map("meeting_id")
+  section   BoardSection
+  text      String
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  meeting Meeting? @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  tasks   Task[]
+
+  @@index([projectId])
+  @@index([meetingId])
+  @@map("board_items")
+}
+
+// File details and where the file is stored in DigitalOcean Spaces.
+// Each attachment belongs to exactly one task OR one meeting. Prisma cannot
+// express that rule, so the first migration adds a CHECK constraint for it.
+model Attachment {
+  id           Int      @id @default(autoincrement())
+  taskId       Int?     @map("task_id")
+  meetingId    Int?     @map("meeting_id")
+  uploadedById String   @map("uploaded_by_id")
+  fileName     String   @map("file_name")
+  fileType     String   @map("file_type")
+  fileSize     Int      @map("file_size")
+  storageKey   String   @unique @map("storage_key")
+  uploadedAt   DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+
+  task       Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  meeting    Meeting? @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  uploadedBy User     @relation(fields: [uploadedById], references: [id])
+
+  @@index([taskId])
+  @@index([meetingId])
+  @@map("attachments")
+}
