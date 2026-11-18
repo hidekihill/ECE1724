@@ -275,6 +275,11 @@ paths:
       operationId: removeMember
       tags: [Members]
       summary: Remove a member (owner), or leave the project (yourself)
+      description: |
+        Removal takes effect straight away, including for a person who has the project open:
+        the server also removes their live connections from the project's Socket.IO room,
+        so they stop receiving change signals and reminder pop-ups for this project.
+        Their next API call or file link request for the project gets 404.
       responses:
         "204":
           description: Member removed.
