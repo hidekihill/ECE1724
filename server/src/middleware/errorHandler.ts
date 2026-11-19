@@ -1,6 +1,7 @@
 // Shared error handling, so every error response has the same shape as Better Auth's errors:
 //   { "message": "Not a member of this project", "code": "FORBIDDEN" }
 import type { NextFunction, Request, Response } from "express";
+import type { z } from "zod";
 
 // Default code for each status, so routes only need to pass a status and a message.
 const codes: Record<number, string> = {
@@ -24,6 +25,18 @@ export class HttpError extends Error {
   ) {
     super(message);
   }
+}
+
+export function parseBody<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
+  const result = schema.safeParse(body);
+
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const field = issue.path.join(".");
+    throw new HttpError(400, field ? `${field}: ${issue.message}` : issue.message);
+  }
+
+  return result.data;
 }
 
 // Runs when no route matched the request.
