@@ -10,15 +10,21 @@ info:
     - Login and sessions come from **Better Auth** under `/api/auth/*` (not designed here).
       Every other request needs the session cookie Better Auth sets after login.
     - App ids are integers. User ids are strings (they come from Better Auth).
+      A non-numeric id in the path returns 400.
     - Times are UTC ISO 8601 strings, e.g. `2026-11-20T15:00:00Z`.
       Project start/end dates are plain dates, e.g. `2026-11-09`.
-    - Errors always look like `{ "error": "message" }` (see `server/src/middleware/errorHandler.ts`).
+    - Errors always look like `{ "message": "...", "code": "..." }`, the same shape as Better Auth's
+      errors (see `server/src/middleware/errorHandler.ts`). `code` is the HTTP error as text:
+      `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` or `INTERNAL_SERVER_ERROR`.
     - Access: you must be a **member** of a project to read or change anything in it.
       Only the project **owner** can edit or delete the project and manage members.
+      If you are not a member, every request for that project answers **404**, as if it did
+      not exist. **403** is only for members who are not the owner on owner-only actions.
     - Live updates: after a successful change, the server sends the Socket.IO event
       `project:changed` with `{ projectId, resource }` to everyone viewing that project,
-      where `resource` is `tasks`, `meetings`, `board` or `attachments`
+      where `resource` is `project`, `members`, `tasks`, `meetings`, `board` or `attachments`
       (see `server/src/realtime/events.ts`). The frontend then reloads that data.
+      When a project is deleted, the server sends `project:deleted` with `{ projectId }` instead.
 
     **Owners of each section** (from the proposal): Projects and Members - Son;
     Tasks, Meetings and Board - Hideki; Attachments - Hira. Each owner keeps their
@@ -132,8 +138,6 @@ paths:
                 $ref: "#/components/schemas/Project"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     patch:
@@ -165,7 +169,11 @@ paths:
       operationId: deleteProject
       tags: [Projects]
       summary: Delete a project (owner only)
-      description: Deletes everything inside the project (members, tasks, meetings, board items, attachments).
+      description: |
+        Deletes everything inside the project (members, tasks, meetings, board items, attachments).
+        The attachment files are removed from Spaces first: this route calls the attachments
+        helper `deleteProjectFiles(projectId)` before deleting the project.
+        Sends `project:deleted` with `{ projectId }`.
       responses:
         "204":
           description: Project deleted.
@@ -195,8 +203,6 @@ paths:
                   $ref: "#/components/schemas/Member"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -276,6 +282,7 @@ paths:
       tags: [Members]
       summary: Remove a member (owner), or leave the project (yourself)
       description: |
+        Also removes the person from this project's task assignees and meeting attendees.
         Removal takes effect straight away, including for a person who has the project open:
         the server also removes their live connections from the project's Socket.IO room,
         so they stop receiving change signals and reminder pop-ups for this project.
@@ -334,8 +341,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -360,8 +365,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -381,8 +384,6 @@ paths:
                 $ref: "#/components/schemas/Task"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     patch:
@@ -411,8 +412,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     delete:
@@ -425,8 +424,6 @@ paths:
           description: Task deleted.
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -457,8 +454,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -485,8 +480,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -506,8 +499,6 @@ paths:
                 $ref: "#/components/schemas/Meeting"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     patch:
@@ -534,8 +525,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     delete:
@@ -550,8 +539,6 @@ paths:
           description: Meeting deleted.
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -575,8 +562,6 @@ paths:
                   $ref: "#/components/schemas/BoardItem"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     post:
@@ -601,8 +586,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -631,8 +614,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
     delete:
@@ -647,8 +628,6 @@ paths:
           description: Board item deleted.
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -681,11 +660,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
               example:
-                error: File type not allowed
+                message: File type not allowed
+                code: BAD_REQUEST
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -719,8 +697,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
 
@@ -742,8 +720,6 @@ paths:
                   $ref: "#/components/schemas/Attachment"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -765,8 +741,6 @@ paths:
                   $ref: "#/components/schemas/Attachment"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -787,8 +761,6 @@ paths:
                 $ref: "#/components/schemas/DownloadUrlResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -808,7 +780,11 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: A member, but neither the uploader nor the project owner.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -890,7 +866,8 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: "title is required"
+            message: "title is required"
+            code: BAD_REQUEST
     Unauthorized:
       description: Not logged in.
       content:
@@ -898,23 +875,26 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Not logged in
+            message: Not logged in
+            code: UNAUTHORIZED
     Forbidden:
-      description: Logged in, but not a member of this project (or not the owner, for owner-only actions).
+      description: Logged in and a member, but not the owner (owner-only actions).
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Not a member of this project
+            message: Only the project owner can do this
+            code: FORBIDDEN
     NotFound:
-      description: The item does not exist.
+      description: The item does not exist, or you are not a member of its project.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Not found
+            message: Not found
+            code: NOT_FOUND
     Conflict:
       description: The item already exists (for example, a duplicate member or attachment).
       content:
@@ -922,16 +902,24 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
           example:
-            error: Already a member
+            message: Already a member
+            code: CONFLICT
 
   schemas:
     Error:
       type: object
-      required: [error]
+      required: [message, code]
       properties:
-        error:
+        message:
           type: string
           example: Not found
+        code:
+          type: string
+          description: |
+            The HTTP error as text: BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT or
+            INTERNAL_SERVER_ERROR. A route may send a more specific code when the frontend needs
+            to tell two errors apart (for example LAST_OWNER).
+          example: NOT_FOUND
 
     MemberRole:
       type: string
@@ -970,6 +958,7 @@ components:
           $ref: "#/components/schemas/MemberRole"
     ProjectInput:
       type: object
+      description: endDate must be on or after startDate; otherwise 400.
       required: [name]
       properties:
         name:
@@ -985,6 +974,7 @@ components:
           format: date
     ProjectUpdate:
       type: object
+      description: endDate must be on or after startDate; otherwise 400.
       minProperties: 1
       properties:
         name:
@@ -1024,7 +1014,9 @@ components:
           type: string
           format: email
         role:
-          $ref: "#/components/schemas/MemberRole"
+          allOf:
+            - $ref: "#/components/schemas/MemberRole"
+          default: member
 
     Task:
       type: object
