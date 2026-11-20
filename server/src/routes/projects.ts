@@ -6,8 +6,12 @@ import { prisma } from "../db.js";
 import type { MemberRole, Project } from "../generated/prisma/client.js";
 import { HttpError, parseBody } from "../middleware/errorHandler.js";
 import { requireMember, requireOwner } from "../middleware/requireMember.js";
+import { membersRouter } from "./members.js";
 
 export const projectsRouter = Router();
+
+// Members of a project: /api/projects/:projectId/members (see members.ts).
+projectsRouter.use("/:projectId/members", requireMember, membersRouter);
 
 // ---- Request bodies ----
 
