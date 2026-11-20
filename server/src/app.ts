@@ -4,6 +4,11 @@ import express from "express";
 import { auth } from "./auth.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { requireAuth } from "./middleware/requireAuth.js";
+import {
+  attachmentsRouter,
+  meetingAttachmentsRouter,
+  taskAttachmentsRouter,
+} from "./routes/attachments.js";
 import { projectsRouter } from "./routes/projects.js";
 
 export const app = express();
@@ -20,6 +25,9 @@ app.get("/api/health", (_req, res) => {
 
 // Every route below needs a logged-in user.
 app.use("/api/projects", requireAuth, projectsRouter);
+app.use("/api/attachments", requireAuth, attachmentsRouter);
+app.use("/api/tasks/:taskId/attachments", requireAuth, taskAttachmentsRouter);
+app.use("/api/meetings/:meetingId/attachments", requireAuth, meetingAttachmentsRouter);
 
 // These two must stay last.
 app.use(notFound);
