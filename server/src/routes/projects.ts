@@ -7,8 +7,14 @@ import type { MemberRole, Project } from "../generated/prisma/client.js";
 import { HttpError, parseBody } from "../middleware/errorHandler.js";
 import { requireMember, requireOwner } from "../middleware/requireMember.js";
 import { membersRouter } from "./members.js";
+// After Hira's attachments PR is merged, uncomment to delete a project's files from Spaces:
+// import { deleteProjectFiles } from "../lib/attachmentFiles.js";
 
 export const projectsRouter = Router();
+
+// Live updates (after Muhammad's realtime PR is merged): uncomment the realtime.publishChange
+// lines below. First add "project" and "members" to ProjectResource in realtime/events.ts,
+// and pass the realtime publisher into this router (see docs/realtime.md).
 
 // Members of a project: /api/projects/:projectId/members (see members.ts).
 projectsRouter.use("/:projectId/members", requireMember, membersRouter);
@@ -126,13 +132,21 @@ projectsRouter.patch("/:projectId", requireMember, requireOwner, async (req, res
     data: { name: body.name, description: body.description, startDate, endDate },
   });
 
+  // realtime.publishChange({ projectId, resource: "project" });
   res.json(toJson(project, role));
 });
 
 // Delete a project and everything in it (owner only).
 // The database deletes members, tasks, meetings, board items and attachment rows (onDelete: Cascade).
 projectsRouter.delete("/:projectId", requireMember, requireOwner, async (req, res) => {
-  await prisma.project.delete({ where: { id: req.membership!.projectId } });
+  const { projectId } = req.membership!;
 
+  // The database does not delete files in Spaces, so remove them first (Hira's helper).
+  // await deleteProjectFiles(projectId);
+
+  await prisma.project.delete({ where: { id: projectId } });
+
+  // Tell open clients the project is gone, so they can leave the page.
+  // realtime.publishChange({ projectId, resource: "project" });
   res.status(204).end();
 });
