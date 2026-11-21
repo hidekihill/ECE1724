@@ -1,8 +1,15 @@
 // Builds the Express app: middleware first, then routes, then error handling.
+import { toNodeHandler } from "better-auth/node";
 import express from "express";
+import { auth } from "./auth.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
+import { requireAuth } from "./middleware/requireAuth.js";
+import { projectsRouter } from "./routes/projects.js";
 
 export const app = express();
+
+// Better Auth must come before express.json(), because it reads the request body itself.
+app.all("/api/auth/*splat", toNodeHandler(auth));
 
 app.use(express.json());
 
@@ -11,7 +18,8 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-// New routers go here, e.g. app.use("/api/projects", projectsRouter);
+// Every route below needs a logged-in user.
+app.use("/api/projects", requireAuth, projectsRouter);
 
 // These two must stay last.
 app.use(notFound);
