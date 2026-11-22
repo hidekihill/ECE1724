@@ -81,15 +81,29 @@ export function createProjectRealtime(httpServer: HttpServer, options: RealtimeO
         if (await authorized(socket, projectId)) {
           if (socket.connected && socket.rooms.has(roomName(projectId))) send(socket);
         } else {
+          socket.emit("project:access-revoked", { projectId, reason: "removed" });
           await socket.leave(roomName(projectId));
         }
       } catch {
-        // Access lookup failures fail closed. Reconnect/refetch restores missed data.
+        console.error("Realtime access lookup failed", { projectId });
+        socket.emit("project:access-revoked", { projectId, reason: "unavailable" });
+        // Clients explicitly rejoin and refetch after recovery.
         await socket.leave(roomName(projectId));
       }
     }));
   }
+  function revoke(projectId: number, reason: "removed" | "deleted", userId?: string) {
+    for (const socket of io.sockets.sockets.values()) {
+      if (socket.rooms.has(roomName(projectId)) && (!userId || socket.data.userId === userId)) {
+        if (reason === "deleted") socket.emit("project:deleted", { projectId });
+        socket.emit("project:access-revoked", { projectId, reason });
+        void socket.leave(roomName(projectId));
+      }
+    }
+  }
   return {
+    removeMember: (projectId: number, userId: string) => revoke(projectId, "removed", userId),
+    projectDeleted: (projectId: number) => revoke(projectId, "deleted"),
     publishChange: (change: ProjectChange) =>
       deliver(change.projectId, (socket) => socket.emit("project:changed", change)),
     publishReminder: (reminder: Reminder) =>

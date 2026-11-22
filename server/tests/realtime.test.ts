@@ -1,3 +1,4 @@
+import express from "express";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
@@ -24,7 +25,9 @@ test("project real-time integration", { timeout: 15000 }, async (t) => {
   const sessions = new Map([["session=alice", "alice"], ["session=bob", "bob"]]);
   const members = new Set(["alice:1", "bob:1", "bob:2"]);
   let accessUnavailable = false;
-  const { httpServer, realtime } = createApplicationServer({
+  const testApp = express();
+  testApp.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  const { httpServer, realtime } = createApplicationServer(testApp, {
     allowedOrigins: ["http://localhost:5173"],
     access: {
       getUserId: async (request) => sessions.get(request.headers.cookie ?? "") ?? null,
@@ -132,7 +135,31 @@ test("project real-time integration", { timeout: 15000 }, async (t) => {
     sessions.delete("session=alice");
     await expectNoChange(alice, () => realtime.publishChange({ projectId: 1, resource: "tasks" }));
   });
+  await t.test("member removal immediately notifies every tab and blocks reminders", async () => {
+    sessions.set("session=alice", "alice");
+    members.add("alice:1");
+    assert.deepEqual(await join(alice, 1), { ok: true });
+    const secondTab = client("session=alice");
+    await connect(secondTab);
+    assert.deepEqual(await join(secondTab, 1), { ok: true });
+    const notices = Promise.all([new Promise((resolve) => alice.once("project:access-revoked", resolve)), new Promise((resolve) => secondTab.once("project:access-revoked", resolve))]);
+    members.delete("alice:1");
+    realtime.removeMember(1, "alice");
+    assert.deepEqual(await notices, [{ projectId: 1, reason: "removed" }, { projectId: 1, reason: "removed" }]);
+    let reminders = 0;
+    alice.on("project:reminder", () => reminders++);
+    await realtime.publishReminder({ projectId: 1, kind: "task", itemId: 1, title: "Task", startsAt: "2026-11-22T12:00:00Z" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(reminders, 0);
+    secondTab.disconnect();
+  });
+  await t.test("project deletion explicitly clears existing viewers", async () => {
+    const notice = new Promise((resolve) => bob.once("project:access-revoked", resolve));
+    realtime.projectDeleted(2);
+    assert.deepEqual(await notice, { projectId: 2, reason: "deleted" });
+  });
   await t.test("membership lookup failure fails closed", async () => {
+    members.add("alice:1");
     sessions.set("session=alice", "alice");
     assert.deepEqual(await join(alice, 1), { ok: true });
     accessUnavailable = true;
