@@ -9,6 +9,10 @@ import { requireOwner } from "../middleware/requireMember.js";
 // mergeParams lets this router read :projectId from the parent path.
 export const membersRouter = Router({ mergeParams: true });
 
+// Live updates (after Muhammad's realtime PR is merged): uncomment the realtime.publishChange
+// lines below. First add "project" and "members" to ProjectResource in realtime/events.ts,
+// and pass the realtime publisher into this router (see docs/realtime.md).
+
 // ---- Request bodies ----
 
 const role = z.enum(["owner", "member"]);
@@ -82,6 +86,7 @@ membersRouter.post("/", requireOwner, async (req, res) => {
     include: { user: true },
   });
 
+  // realtime.publishChange({ projectId, resource: "members" });
   res.status(201).json(toJson(member));
 });
 
@@ -102,6 +107,7 @@ membersRouter.patch("/:userId", requireOwner, async (req, res) => {
     include: { user: true },
   });
 
+  // realtime.publishChange({ projectId, resource: "members" });
   res.json(toJson(member));
 });
 
@@ -127,7 +133,8 @@ membersRouter.delete("/:userId", async (req, res) => {
     prisma.projectMember.delete({ where: { userId_projectId: { userId, projectId } } }),
   ]);
 
-  // Later: also remove the person's live connections from this project's Socket.IO room.
-
+  // No Socket.IO cleanup needed here: realtime checks membership again before sending each
+  // event, so the removed person stops receiving this project's updates (docs/realtime.md).
+  // realtime.publishChange({ projectId, resource: "members" });
   res.status(204).end();
 });
