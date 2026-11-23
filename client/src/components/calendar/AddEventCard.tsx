@@ -26,7 +26,8 @@ type ProjectMember = {
 }
 
 type AddEventCardProps = {
-  onSubmit: (details: NewEventDetails) => void
+  onSubmit: (details: NewEventDetails) => Promise<boolean>
+  deadlineOnly: boolean
   comboboxContainer: HTMLElement | null
   initialValues: NewEventDetails | null
   open: boolean
@@ -34,10 +35,12 @@ type AddEventCardProps = {
 
 export default function AddEventCard({
   onSubmit,
+  deadlineOnly,
   comboboxContainer,
   initialValues,
   open,
 }: AddEventCardProps) {
+  const [submitting, setSubmitting] = useState(false)
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [startTime, setStartTime] = useState<string | null>(null)
@@ -86,17 +89,22 @@ export default function AddEventCard({
     return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`
   })
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!title.trim() || !startTime || !endTime || endTime <= startTime) return
+    if (submitting || !title.trim() || !startTime || (!deadlineOnly && (!endTime || endTime <= startTime))) return
 
-    onSubmit({
-      title: title.trim(),
-      description: description.trim(),
-      startTime,
-      endTime,
-      attendeeIds: selectedMemberIds,
-    })
+    setSubmitting(true)
+    let saved = false
+      try {
+          saved = await onSubmit({
+              title: title.trim(),
+              description: description.trim(),
+              startTime,
+              endTime: endTime ?? startTime
+          })
+      }
+    finally { setSubmitting(false) }
+    if (!saved) return
     setTitle("")
     setDescription("")
     setStartTime(null)
@@ -132,9 +140,9 @@ export default function AddEventCard({
         <h2 className="mb-1 text-sm font-medium">Time</h2>
         <div className="flex gap-3">
           {[
-            { label: "Start", value: startTime, onChange: setStartTime },
+            { label: deadlineOnly ? "Deadline" : "Start", value: startTime, onChange: setStartTime },
             { label: "End", value: endTime, onChange: setEndTime },
-          ].map(({ label, value, onChange }) => (
+          ].filter(({ label }) => !deadlineOnly || label !== "End").map(({ label, value, onChange }) => (
             <div key={label} className="min-w-0 flex-1">
               <label className="mb-1 block text-sm">{label}</label>
               <Combobox
@@ -155,7 +163,7 @@ export default function AddEventCard({
             </div>
           ))}
         </div>
-        {startTime && endTime && endTime <= startTime && (
+        {!deadlineOnly && startTime && endTime && endTime <= startTime && (
           <p className="mt-1 text-sm text-destructive">End time must be after start time.</p>
         )}
       </div>
@@ -190,7 +198,7 @@ export default function AddEventCard({
       </div>
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={!title.trim() || !startTime || !endTime || endTime <= startTime}>
+        <Button type="submit" disabled={submitting || !title.trim() || !startTime || (!deadlineOnly && (!endTime || endTime <= startTime))}>
           Save
         </Button>
       </div>

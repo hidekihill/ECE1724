@@ -63,3 +63,7 @@ Other Features:
 
 ## Out of Scope
 Recurring meetings, Google/Outlook calendar sync, email notifications, live co-editing, per-user timezones, instant messaging, video conferencing.
+
+## Real-time updates and reminders
+
+See [the integration and testing guide](docs/realtime.md) for startup, the required reminder migration, event hooks, TA-feedback cases, and pending teammate integrations.

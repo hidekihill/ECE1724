@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import Calendar from "./components/calendar/Calendar"
 import Header from "./components/calendar/Header"
 import Boxes from "./components/calendar/Boxes"
-
+import ProjectLive, { type ProjectSnapshot } from "./realtime/ProjectLive"
 type Project = { id: number }
 
 export default function Home() {
@@ -57,18 +57,23 @@ export default function Home() {
         return <main className="flex min-h-screen items-center justify-center"><h1>Project not found</h1></main>
     }
 
+
+export default function Home() {
+    const [snapshot, setSnapshot] = useState<ProjectSnapshot>({ projectId: null, resources: {}, upcoming: [] })
     return (
         <>
             <div className="sticky top-0 z-10 bg-background">
                 <Header />
             </div>
 
+            <ProjectLive onSnapshot={setSnapshot} />
+
             <div className="flex-2 justify-self-center-safe w-350 p-5">
-                <Calendar />
+                <Calendar key={snapshot.projectId ?? "none"} snapshot={snapshot} />
             </div>
 
             <div className="flex justify-center w-full p-5">
-              <Boxes />
+              <Boxes items={snapshot.resources.board} />
             </div>
         </>
     )
