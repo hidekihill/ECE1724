@@ -15,10 +15,19 @@ export type NewEventDetails = {
   description: string
   startTime: string
   endTime: string
+  attendeeIds: string[]
+}
+
+type ProjectMember = {
+  userId: string
+  name: string
+  email: string
+  role: "owner" | "member"
 }
 
 type AddEventCardProps = {
-  onSubmit: (details: NewEventDetails) => void
+  onSubmit: (details: NewEventDetails) => Promise<boolean>
+  deadlineOnly: boolean
   comboboxContainer: HTMLElement | null
   initialValues: NewEventDetails | null
   open: boolean
@@ -26,14 +35,44 @@ type AddEventCardProps = {
 
 export default function AddEventCard({
   onSubmit,
+  deadlineOnly,
   comboboxContainer,
   initialValues,
   open,
 }: AddEventCardProps) {
+  const [submitting, setSubmitting] = useState(false)
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [startTime, setStartTime] = useState<string | null>(null)
   const [endTime, setEndTime] = useState<string | null>(null)
+  const [members, setMembers] = useState<ProjectMember[]>([])
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([])
+  const [membersError, setMembersError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const match = window.location.pathname.match(/^\/projects\/(\d+)\/?$/)
+    if (!match) {
+      setMembers([])
+      return
+    }
+
+    const controller = new AbortController()
+    setMembersError(null)
+    fetch(`/api/projects/${match[1]}/members`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not load project members")
+        return response.json() as Promise<ProjectMember[]>
+      })
+      .then(setMembers)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          console.error("Could not load project members", error)
+          setMembersError("Could not load project members.")
+        }
+      })
+
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -50,15 +89,27 @@ export default function AddEventCard({
     return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`
   })
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!title.trim() || !startTime || !endTime || endTime <= startTime) return
+    if (submitting || !title.trim() || !startTime || (!deadlineOnly && (!endTime || endTime <= startTime))) return
 
-    onSubmit({ title: title.trim(), description: description.trim(), startTime, endTime })
+    setSubmitting(true)
+    let saved = false
+      try {
+          saved = await onSubmit({
+              title: title.trim(),
+              description: description.trim(),
+              startTime,
+              endTime: endTime ?? startTime
+          })
+      }
+    finally { setSubmitting(false) }
+    if (!saved) return
     setTitle("")
     setDescription("")
     setStartTime(null)
     setEndTime(null)
+    setSelectedMemberIds([])
   }
 
   return (
@@ -89,9 +140,9 @@ export default function AddEventCard({
         <h2 className="mb-1 text-sm font-medium">Time</h2>
         <div className="flex gap-3">
           {[
-            { label: "Start", value: startTime, onChange: setStartTime },
+            { label: deadlineOnly ? "Deadline" : "Start", value: startTime, onChange: setStartTime },
             { label: "End", value: endTime, onChange: setEndTime },
-          ].map(({ label, value, onChange }) => (
+          ].filter(({ label }) => !deadlineOnly || label !== "End").map(({ label, value, onChange }) => (
             <div key={label} className="min-w-0 flex-1">
               <label className="mb-1 block text-sm">{label}</label>
               <Combobox
@@ -112,13 +163,42 @@ export default function AddEventCard({
             </div>
           ))}
         </div>
-        {startTime && endTime && endTime <= startTime && (
+        {!deadlineOnly && startTime && endTime && endTime <= startTime && (
           <p className="mt-1 text-sm text-destructive">End time must be after start time.</p>
         )}
       </div>
 
+      <div>
+        <label htmlFor="invite-members" className="mb-1 block text-sm font-medium">Invite members</label>
+        <Combobox
+          items={members.map((member) => member.userId)}
+          value={selectedMemberIds}
+          onValueChange={(memberIds) => setSelectedMemberIds(memberIds as string[])}
+          multiple
+          itemToStringLabel={(userId: string) =>
+            members.find((member) => member.userId === userId)?.name ?? userId
+          }
+        >
+          <ComboboxInput id="invite-members" placeholder="Select members" showTrigger className="w-full" />
+          <ComboboxContent container={comboboxContainer}>
+            <ComboboxEmpty>{membersError ?? "No project members found."}</ComboboxEmpty>
+            <ComboboxList>
+              {(userId: string) => {
+                const member = members.find((item) => item.userId === userId)
+                return member ? (
+                  <ComboboxItem key={member.userId} value={member.userId}>
+                    {member.name} ({member.email})
+                  </ComboboxItem>
+                ) : null
+              }}
+            </ComboboxList>
+          </ComboboxContent>
+        </Combobox>
+        {membersError && <p className="mt-1 text-sm text-destructive">{membersError}</p>}
+      </div>
+
       <div className="flex justify-end">
-        <Button type="submit" disabled={!title.trim() || !startTime || !endTime || endTime <= startTime}>
+        <Button type="submit" disabled={submitting || !title.trim() || !startTime || (!deadlineOnly && (!endTime || endTime <= startTime))}>
           Save
         </Button>
       </div>

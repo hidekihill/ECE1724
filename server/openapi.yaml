@@ -25,6 +25,10 @@ info:
       where `resource` is `project`, `members`, `tasks`, `meetings`, `board` or `attachments`
       (see `server/src/realtime/events.ts`). The frontend then reloads that data.
       When a project is deleted, the server sends `project:deleted` with `{ projectId }` instead.
+      `project:access-revoked` carries `{ projectId, reason }`: `removed` or `deleted` clears
+      the selected project; `unavailable` means rejoin and refetch after a temporary failure.
+      Reminders use `project:reminder` with `{ projectId, kind, itemId, title, startsAt, endsAt? }`.
+      The default reminder window is 15 minutes. Missed pop-ups are not replayed.
 
     **Owners of each section** (from the proposal): Projects and Members - Son;
     Tasks, Meetings and Board - Hideki; Attachments - Hira. Each owner keeps their
@@ -506,7 +510,7 @@ paths:
       tags: [Meetings]
       summary: Edit a meeting (also used for drag-to-reschedule)
       description: |
-        Send only the fields that change. Changing the time resets `remindedAt`.
+        Send only the fields that change. Changing `startTime` resets `remindedAt`; changing only `endTime` does not.
         Sending `attendeeIds` replaces the whole list. Sends `project:changed` with `resource: meetings`.
       requestBody:
         required: true
@@ -787,6 +791,38 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/projects/{projectId}/upcoming:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags: [Meetings, Tasks]
+      summary: Current upcoming tasks and meetings for offline recovery
+      description: |
+        Returns incomplete tasks and meetings starting within the next 24 hours,
+        ordered by time. Does not filter by reminder state. Requires membership.
+        A schedule change resets reminder state through the database migration.
+      responses:
+        "200":
+          description: Upcoming items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [projectId, kind, itemId, title, startsAt]
+                  properties:
+                    projectId: { type: integer }
+                    kind: { type: string, enum: [task, meeting] }
+                    itemId: { type: integer }
+                    title: { type: string }
+                    startsAt: { type: string, format: date-time }
+                    endsAt: { type: string, format: date-time }
+        "401":
+          description: Not logged in
+        "404":
+          description: Project not found or not a member
 
 components:
   securitySchemes:

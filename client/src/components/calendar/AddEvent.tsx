@@ -12,7 +12,8 @@ type AddEventProps = {
   date: Date | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  onAddEvent: (details: NewEventDetails) => void
+  onAddEvent: (details: NewEventDetails) => Promise<boolean>
+  deadlineOnly: boolean
   eventTitle: string | null
   initialValues: NewEventDetails | null
 }
@@ -22,6 +23,7 @@ export default function AddEvent({
   open,
   onOpenChange,
   onAddEvent,
+  deadlineOnly,
   eventTitle,
   initialValues,
 }: AddEventProps) {
@@ -39,6 +41,7 @@ export default function AddEvent({
         <div ref={setComboboxContainer} className="p-4 pt-0">
           <AddEventCard
             onSubmit={onAddEvent}
+            deadlineOnly={deadlineOnly}
             comboboxContainer={comboboxContainer}
             initialValues={initialValues}
             open={open}

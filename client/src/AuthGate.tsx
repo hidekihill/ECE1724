@@ -5,7 +5,7 @@
 // This only controls what the UI shows. The real protection is on the server:
 // every /api/projects route checks the session and project membership.
 import Home from './Home'
-import { CardDemo as Login } from './calendar/Login'
+import { Login } from './components/calendar/Login'
 import { authClient } from './lib/auth-client'
 
 export default function AuthGate() {

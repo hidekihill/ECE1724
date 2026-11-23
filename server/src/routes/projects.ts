@@ -1,3 +1,4 @@
+import { realtimeFor } from "../realtime/publisher.js";
 // Projects: /api/projects (see the Projects section of openapi.yaml).
 // requireAuth runs before this router (see app.ts), so req.user is always set.
 import { Router } from "express";
@@ -11,10 +12,6 @@ import { membersRouter } from "./members.js";
 // import { deleteProjectFiles } from "../lib/attachmentFiles.js";
 
 export const projectsRouter = Router();
-
-// Live updates (after Muhammad's realtime PR is merged): uncomment the realtime.publishChange
-// lines below. First add "project" and "members" to ProjectResource in realtime/events.ts,
-// and pass the realtime publisher into this router (see docs/realtime.md).
 
 // Members of a project: /api/projects/:projectId/members (see members.ts).
 projectsRouter.use("/:projectId/members", requireMember, membersRouter);
@@ -132,7 +129,7 @@ projectsRouter.patch("/:projectId", requireMember, requireOwner, async (req, res
     data: { name: body.name, description: body.description, startDate, endDate },
   });
 
-  // realtime.publishChange({ projectId, resource: "project" });
+  await realtimeFor(req).publishChange({ projectId, resource: "project" });
   res.json(toJson(project, role));
 });
 
@@ -146,7 +143,6 @@ projectsRouter.delete("/:projectId", requireMember, requireOwner, async (req, re
 
   await prisma.project.delete({ where: { id: projectId } });
 
-  // Tell open clients the project is gone, so they can leave the page.
-  // realtime.publishChange({ projectId, resource: "project" });
+  realtimeFor(req).projectDeleted(projectId);
   res.status(204).end();
 });

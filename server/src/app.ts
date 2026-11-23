@@ -10,6 +10,7 @@ import {
   meetingAttachmentsRouter,
   taskAttachmentsRouter,
 } from "./routes/attachments.js";
+import { upcomingRouter } from "./routes/upcoming.js";
 import { projectsRouter } from "./routes/projects.js";
 
 export const app = express();
@@ -28,6 +29,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/docs", docsRouter);
 
 // Every route below needs a logged-in user.
+app.use("/api/projects/:projectId/upcoming", requireAuth, upcomingRouter);
 app.use("/api/projects", requireAuth, projectsRouter);
 app.use("/api/attachments", requireAuth, attachmentsRouter);
 app.use("/api/tasks/:taskId/attachments", requireAuth, taskAttachmentsRouter);
