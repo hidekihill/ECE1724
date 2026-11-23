@@ -2,6 +2,7 @@
 import { toNodeHandler } from "better-auth/node";
 import express from "express";
 import { auth } from "./auth.js";
+import { docsRouter } from "./docs.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import {
@@ -22,6 +23,9 @@ app.use(express.json());
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
+
+// API docs (Swagger UI) built from server/openapi.yaml. Open to everyone, like the health check.
+app.use("/api/docs", docsRouter);
 
 // Every route below needs a logged-in user.
 app.use("/api/projects", requireAuth, projectsRouter);
