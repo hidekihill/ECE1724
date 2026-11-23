@@ -1,7 +1,14 @@
 // Unit tests for the attachment file rules. No database or Spaces needed.
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
-import { buildStorageKey, deleteProjectFiles, parentPrefix, safeFileName } from "../src/lib/attachmentFiles.js";
+import {
+  buildStorageKey,
+  deleteMeetingFiles,
+  deleteProjectFiles,
+  deleteTaskFiles,
+  parentPrefix,
+  safeFileName,
+} from "../src/lib/attachmentFiles.js";
 import { spaces } from "../src/lib/spaces.js";
 
 afterEach(() => mock.restoreAll());
@@ -33,4 +40,14 @@ test("deleteProjectFiles removes only that project's folder", async () => {
   assert.equal(await deleteProjectFiles(1), 4);
   // The trailing slash matters: "projects/1/" must not match project 10.
   assert.deepEqual(remove.mock.calls[0].arguments, ["projects/1/"]);
+});
+
+test("deleteTaskFiles and deleteMeetingFiles remove only that task's or meeting's folder", async () => {
+  const remove = mock.method(spaces, "deleteFilesWithPrefix", async () => 2);
+
+  assert.equal(await deleteTaskFiles(7, 12), 2);
+  assert.equal(await deleteMeetingFiles(7, 3), 2);
+  // The trailing slash matters: task 12 must not match task 120.
+  assert.deepEqual(remove.mock.calls[0].arguments, ["projects/7/tasks/12/"]);
+  assert.deepEqual(remove.mock.calls[1].arguments, ["projects/7/meetings/3/"]);
 });

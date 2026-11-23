@@ -46,3 +46,13 @@ export function buildStorageKey(projectId: number, kind: ParentKind, parentId: n
 export async function deleteProjectFiles(projectId: number): Promise<number> {
   return spaces.deleteFilesWithPrefix(`projects/${projectId}/`);
 }
+
+// Delete all of one task's files from Spaces. Call this before deleting the task itself.
+export async function deleteTaskFiles(projectId: number, taskId: number): Promise<number> {
+  return spaces.deleteFilesWithPrefix(parentPrefix(projectId, "tasks", taskId));
+}
+
+// Delete all of one meeting's files from Spaces. Call this before deleting the meeting itself.
+export async function deleteMeetingFiles(projectId: number, meetingId: number): Promise<number> {
+  return spaces.deleteFilesWithPrefix(parentPrefix(projectId, "meetings", meetingId));
+}
