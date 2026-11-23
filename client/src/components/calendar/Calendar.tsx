@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { EventCalendar } from "../components/event-calendar"
+import { EventCalendar } from "../event-calendar"
 import AddEvent from "./AddEvent"
 import type { NewEventDetails } from "./AddEventCard"
 
@@ -83,6 +83,7 @@ export default function Calendar() {
           description: selectedEvent.extendedProps.description,
           startTime: formatTime(selectedEvent.start),
           endTime: formatTime(selectedEvent.end),
+          attendeeIds: [],
         } : null}
       />
     </>

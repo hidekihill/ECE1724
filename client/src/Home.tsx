@@ -1,8 +1,62 @@
-import Calendar from "./calendar/Calendar"
-import Header from "./calendar/Header"
-import Boxes from "./calendar/Boxes"
+import { useEffect, useState } from "react"
+import Calendar from "./components/calendar/Calendar"
+import Header from "./components/calendar/Header"
+import Boxes from "./components/calendar/Boxes"
+
+type Project = { id: number }
 
 export default function Home() {
+    const [notFound, setNotFound] = useState(false)
+
+    useEffect(() => {
+        let cancelled = false
+        const projectMatch = window.location.pathname.match(/^\/projects\/(\d+)\/?$/)
+
+        if (projectMatch) {
+            fetch(`/api/projects/${projectMatch[1]}`)
+                .then((response) => {
+                    if (response.status === 404) {
+                        if (!cancelled) setNotFound(true)
+                        return null
+                    }
+                    if (!response.ok) throw new Error("Could not load project")
+                    return response.json() as Promise<Project>
+                })
+                .catch((error) => {
+                    console.error("Could not load project", error)
+                })
+
+            return () => {
+                cancelled = true
+            }
+        }
+
+        fetch("/api/projects")
+            .then((response) => {
+                if (!response.ok) throw new Error("Could not load projects")
+                return response.json() as Promise<Project[]>
+            })
+            .then((projects) => {
+                if (!cancelled && projects.length > 0) {
+                    const firstProject = projects.reduce((first, project) =>
+                        project.id < first.id ? project : first,
+                    )
+                    window.location.replace(`/projects/${firstProject.id}`)
+                }
+            })
+            .catch((error) => {
+                console.error("Could not find the user's first project", error)
+            })
+
+        return () => {
+            cancelled = true
+        }
+    }, [])
+
+    if (notFound) {
+        return <main className="flex min-h-screen items-center justify-center"><h1>Project not found</h1></main>
+    }
+
     return (
         <>
             <div className="sticky top-0 z-10 bg-background">

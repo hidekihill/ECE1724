@@ -1,0 +1,5 @@
+- Projects.db to header dropdown selector. Display project_name in Title header
+- Add leftside sheet to display current project, members, etc.
+- Create a Task button on board and event creation, dropdown to select project member: becomes a task assignee
+- Create a Meeting expansion dropdown select meeting attendees, attachments for reference,
+- After login, show only projects where user is project member

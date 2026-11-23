@@ -15,6 +15,14 @@ export type NewEventDetails = {
   description: string
   startTime: string
   endTime: string
+  attendeeIds: string[]
+}
+
+type ProjectMember = {
+  userId: string
+  name: string
+  email: string
+  role: "owner" | "member"
 }
 
 type AddEventCardProps = {
@@ -34,6 +42,34 @@ export default function AddEventCard({
   const [description, setDescription] = useState("")
   const [startTime, setStartTime] = useState<string | null>(null)
   const [endTime, setEndTime] = useState<string | null>(null)
+  const [members, setMembers] = useState<ProjectMember[]>([])
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([])
+  const [membersError, setMembersError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const match = window.location.pathname.match(/^\/projects\/(\d+)\/?$/)
+    if (!match) {
+      setMembers([])
+      return
+    }
+
+    const controller = new AbortController()
+    setMembersError(null)
+    fetch(`/api/projects/${match[1]}/members`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not load project members")
+        return response.json() as Promise<ProjectMember[]>
+      })
+      .then(setMembers)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          console.error("Could not load project members", error)
+          setMembersError("Could not load project members.")
+        }
+      })
+
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -54,11 +90,18 @@ export default function AddEventCard({
     event.preventDefault()
     if (!title.trim() || !startTime || !endTime || endTime <= startTime) return
 
-    onSubmit({ title: title.trim(), description: description.trim(), startTime, endTime })
+    onSubmit({
+      title: title.trim(),
+      description: description.trim(),
+      startTime,
+      endTime,
+      attendeeIds: selectedMemberIds,
+    })
     setTitle("")
     setDescription("")
     setStartTime(null)
     setEndTime(null)
+    setSelectedMemberIds([])
   }
 
   return (
@@ -115,6 +158,35 @@ export default function AddEventCard({
         {startTime && endTime && endTime <= startTime && (
           <p className="mt-1 text-sm text-destructive">End time must be after start time.</p>
         )}
+      </div>
+
+      <div>
+        <label htmlFor="invite-members" className="mb-1 block text-sm font-medium">Invite members</label>
+        <Combobox
+          items={members.map((member) => member.userId)}
+          value={selectedMemberIds}
+          onValueChange={(memberIds) => setSelectedMemberIds(memberIds as string[])}
+          multiple
+          itemToStringLabel={(userId: string) =>
+            members.find((member) => member.userId === userId)?.name ?? userId
+          }
+        >
+          <ComboboxInput id="invite-members" placeholder="Select members" showTrigger className="w-full" />
+          <ComboboxContent container={comboboxContainer}>
+            <ComboboxEmpty>{membersError ?? "No project members found."}</ComboboxEmpty>
+            <ComboboxList>
+              {(userId: string) => {
+                const member = members.find((item) => item.userId === userId)
+                return member ? (
+                  <ComboboxItem key={member.userId} value={member.userId}>
+                    {member.name} ({member.email})
+                  </ComboboxItem>
+                ) : null
+              }}
+            </ComboboxList>
+          </ComboboxContent>
+        </Combobox>
+        {membersError && <p className="mt-1 text-sm text-destructive">{membersError}</p>}
       </div>
 
       <div className="flex justify-end">
