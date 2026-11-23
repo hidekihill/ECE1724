@@ -1,3 +1,4 @@
+import type { SharedItem } from "../realtime/ProjectLive"
 import {
   Tabs,
   TabsContent,
@@ -7,12 +8,12 @@ import {
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
 
-export default function Boxes() {
+export default function Boxes({ items }: { items?: SharedItem[] }) {
+  const content = (section: string) => items === undefined ? <p>Select a project with an available board.</p> : <ul>{items.filter((item) => item.section === section).map((item) => <li key={item.id}>{item.text}</li>)}</ul>;
   return (
     <Tabs defaultValue="objectives">
       <TabsList>
@@ -27,7 +28,7 @@ export default function Boxes() {
                       <CardTitle>Objectives</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    Description of objectives.
+                    {content("objective")}
                   </CardContent>
               </Card>
           </TabsContent>
@@ -37,7 +38,7 @@ export default function Boxes() {
                     <CardTitle>Decisions</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    Description of decisions.
+                    {content("decision")}
                 </CardContent>
             </Card>
           </TabsContent>
@@ -47,7 +48,7 @@ export default function Boxes() {
                     <CardTitle>Open Items</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    Description of open items.
+                    {content("open_item")}
                 </CardContent>
             </Card>
           </TabsContent>
@@ -57,7 +58,7 @@ export default function Boxes() {
                     <CardTitle>Checkpoints</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    Description of checkpoints.
+                    {content("checkpoint")}
                 </CardContent>
             </Card>
           </TabsContent>

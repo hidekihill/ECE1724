@@ -4,6 +4,7 @@ import express from "express";
 import { auth } from "./auth.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 import { requireAuth } from "./middleware/requireAuth.js";
+import { upcomingRouter } from "./routes/upcoming.js";
 import { projectsRouter } from "./routes/projects.js";
 
 export const app = express();
@@ -19,6 +20,7 @@ app.get("/api/health", (_req, res) => {
 });
 
 // Every route below needs a logged-in user.
+app.use("/api/projects/:projectId/upcoming", requireAuth, upcomingRouter);
 app.use("/api/projects", requireAuth, projectsRouter);
 
 // These two must stay last.
