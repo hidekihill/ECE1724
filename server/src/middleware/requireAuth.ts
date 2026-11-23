@@ -18,6 +18,12 @@ declare global {
   }
 }
 
+// Socket.IO (Muhammad): the same session lookup works for the socket handshake.
+// In server/src/index.ts, replace the deny-all getUserId with something like:
+//   getUserId: async (request) => {
+//     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) });
+//     return session?.user.id ?? null;
+//   },
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   // Better Auth reads the session cookie from the request headers.
   const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });

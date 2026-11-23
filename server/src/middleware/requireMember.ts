@@ -19,6 +19,12 @@ declare global {
   }
 }
 
+// Socket.IO (Muhammad): the same membership query works for joining a project room.
+// In server/src/index.ts, replace the deny-all isProjectMember with something like:
+//   isProjectMember: async (userId, projectId) =>
+//     (await prisma.projectMember.findUnique({
+//       where: { userId_projectId: { userId, projectId } },
+//     })) !== null,
 export async function requireMember(req: Request, _res: Response, next: NextFunction) {
   const projectId = Number(req.params.projectId);
   if (!Number.isInteger(projectId) || projectId < 1) {
