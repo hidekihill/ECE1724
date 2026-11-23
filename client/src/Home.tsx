@@ -7,6 +7,11 @@ type Project = { id: number }
 
 export default function Home() {
     const [notFound, setNotFound] = useState(false)
+    const [snapshot, setSnapshot] = useState<ProjectSnapshot>({
+        projectId: null,
+        resources: {},
+        upcoming: [],
+    })
 
     useEffect(() => {
         let cancelled = false
@@ -54,12 +59,17 @@ export default function Home() {
     }, [])
 
     if (notFound) {
-        return <main className="flex min-h-screen items-center justify-center"><h1>Project not found</h1></main>
+        return (
+            <>
+                <Header />
+                <main className="flex h-screen items-center justify-center text-balance"><h1>
+                    Project not found. Select a project from the dropdown navigation menu.
+                </h1></main>
+            </>
+        )
     }
 
 
-export default function Home() {
-    const [snapshot, setSnapshot] = useState<ProjectSnapshot>({ projectId: null, resources: {}, upcoming: [] })
     return (
         <>
             <div className="sticky top-0 z-10 bg-background">
@@ -73,7 +83,7 @@ export default function Home() {
             </div>
 
             <div className="flex justify-center w-full p-5">
-              <Boxes items={snapshot.resources.board} />
+                <Boxes items={snapshot.resources.board ?? []} />
             </div>
         </>
     )
