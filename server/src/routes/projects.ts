@@ -8,6 +8,9 @@ import type { MemberRole, Project } from "../generated/prisma/client.js";
 import { HttpError, parseBody } from "../middleware/errorHandler.js";
 import { requireMember, requireOwner } from "../middleware/requireMember.js";
 import { membersRouter } from "./members.js";
+import { tasksRouter } from "./tasks.js";
+import { meetingsRouter } from "./meetings.js";
+import { boardRouter } from "./board.js";
 // After Hira's attachments PR is merged, uncomment to delete a project's files from Spaces:
 // import { deleteProjectFiles } from "../lib/attachmentFiles.js";
 
@@ -15,6 +18,9 @@ export const projectsRouter = Router();
 
 // Members of a project: /api/projects/:projectId/members (see members.ts).
 projectsRouter.use("/:projectId/members", requireMember, membersRouter);
+projectsRouter.use("/:projectId/tasks", tasksRouter);
+projectsRouter.use("/:projectId/meetings", meetingsRouter);
+projectsRouter.use("/:projectId/board-items", boardRouter);
 
 // ---- Request bodies ----
 
