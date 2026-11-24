@@ -16,6 +16,7 @@ type AddEventProps = {
   deadlineOnly: boolean
   eventTitle: string | null
   initialValues: NewEventDetails | null
+  attachmentParent: { kind: "task" | "meeting"; id: number } | null
 }
 
 export default function AddEvent({
@@ -26,6 +27,7 @@ export default function AddEvent({
   deadlineOnly,
   eventTitle,
   initialValues,
+  attachmentParent,
 }: AddEventProps) {
   const [comboboxContainer, setComboboxContainer] = useState<HTMLDivElement | null>(null)
 
@@ -45,6 +47,7 @@ export default function AddEvent({
             comboboxContainer={comboboxContainer}
             initialValues={initialValues}
             open={open}
+            attachmentParent={attachmentParent}
           />
         </div>
       </SheetContent>
