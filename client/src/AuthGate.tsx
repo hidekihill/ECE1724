@@ -16,8 +16,6 @@ export default function AuthGate() {
   }
 
   if (!session) {
-    // TODO (Hideki): wire the Login form to authClient.signIn.email() and show
-    // error.message on failure, and add a sign-up form using authClient.signUp.email().
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <Login />
