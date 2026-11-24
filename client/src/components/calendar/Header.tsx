@@ -16,6 +16,7 @@ import {
 type Project = {
   id: number
   name: string
+  myRole: "owner" | "member"
 }
 function getProjectIdFromPath() {
   const match = window.location.pathname.match(/^\/projects\/(\d+)\/?$/)
@@ -23,11 +24,14 @@ function getProjectIdFromPath() {
 }
 
 
-export default function Header() {
+export default function Header({ liveStatus, liveMessage }: { liveStatus?: string; liveMessage?: string }) {
   const [newProjectOpen, setNewProjectOpen] = useState(false)
+  const [editingProjectId, setEditingProjectId] = useState<number | null>(null)
   const [projects, setProjects] = useState<Project[]>([])
   const [projectsError, setProjectsError] = useState("")
+  const currentProject = projects.find((project) => project.id === getProjectIdFromPath())
   const { data: session } = authClient.useSession()
+  const sessionName = (session as unknown as { user?: { name?: string } } | null)?.user?.name
 
   const loadProjects = useCallback(async () => {
     try {
@@ -79,12 +83,22 @@ export default function Header() {
                         </li>
                     )
                 )}
+              {currentProject?.myRole === "owner" && <li>
+                <Button variant="ghost" onClick={() => {
+                  setEditingProjectId(currentProject.id)
+                  setNewProjectOpen(true)
+                }}>
+                  Edit current project
+                </Button>
+              </li>}
               <li>
-                {/*New project addition button*/}
-                  <Button variant="ghost" onClick={() => setNewProjectOpen(true)}>
-                    New project
-                  </Button>
-                </li>
+                <Button variant="ghost" onClick={() => {
+                  setEditingProjectId(null)
+                  setNewProjectOpen(true)
+                }}>
+                  New project
+                </Button>
+              </li>
               </ul>
             </NavigationMenuContent>
           </NavigationMenuItem>
@@ -108,17 +122,25 @@ export default function Header() {
 
           <NewProjectSheet
             open={newProjectOpen}
-            onOpenChange={setNewProjectOpen}
+            onOpenChange={(open) => {
+              setNewProjectOpen(open)
+              if (!open) setEditingProjectId(null)
+            }}
+            projectId={editingProjectId}
             onCreated={() => void loadProjects()}
           />
-          <div className="p-8 text-2xl font-semibold">
-            {projects.find((project) => project.id === getProjectIdFromPath())?.name}
+          <div className="flex flex-col items-center justify-center px-4 py-3 text-center">
+            <div className="text-2xl font-semibold">
+              {currentProject?.name}
+            </div>
+            {liveStatus && <div className="text-xs text-muted-foreground" role="status">Realtime: {liveStatus}</div>}
+            {liveMessage && <div className="text-xs text-destructive" role="alert">{liveMessage}</div>}
           </div>
 
           {/*display current user session*/}
           <div className="p-5">
             <div className="flex flex-col">
-                Logged in as {session?.user.name}
+                Logged in as {sessionName}
               </div>
               <div className="flex flex-col">
                   <Button type="button" onClick={() => authClient.signOut()}>Log out</Button>
