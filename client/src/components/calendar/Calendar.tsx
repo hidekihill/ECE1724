@@ -3,6 +3,8 @@ import type { ProjectSnapshot } from "../../realtime/ProjectLive"
 import { useMemo, useState } from "react"
 import { EventCalendar } from "../event-calendar"
 import AddEvent from "./AddEvent"
+import AddTask from "./AddTask"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import type { NewEventDetails } from "./AddEventCard"
 
 type CalendarEvent = {
@@ -16,6 +18,8 @@ type CalendarEvent = {
 export default function Calendar({ snapshot }: { snapshot: ProjectSnapshot }) {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
+  const [taskSheetOpen, setTaskSheetOpen] = useState(false)
+  const [contextMenuOpen, setContextMenuOpen] = useState(false)
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const events = useMemo(() => {
@@ -37,9 +41,65 @@ export default function Calendar({ snapshot }: { snapshot: ProjectSnapshot }) {
     return records;
   }, [snapshot]);
   const selectedEvent = events.find((event) => event.id === selectedEventId) ?? null
+  const selectedTask = selectedEventId?.startsWith("task:")
+    ? snapshot.resources.tasks?.find((task) => `task:${task.id}` === selectedEventId)
+    : null
 
   function formatTime(date: Date) {
     return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+  }
+
+  async function deleteMeeting() {
+    if (snapshot.projectId === null || !selectedEventId?.startsWith("meeting:") || saving) return false
+    const meetingId = selectedEventId.split(":")[1]
+    setSaving(true)
+    setError("")
+    try {
+      const response = await fetch(`/api/projects/${snapshot.projectId}/meetings/${meetingId}`, {
+        method: "DELETE",
+        credentials: "include",
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { message?: string } | null
+        throw new Error(result?.message ?? `Could not delete meeting (HTTP ${response.status}).`)
+      }
+      window.dispatchEvent(new Event("project:data-saved"))
+      setSelectedDate(null)
+      setSelectedEventId(null)
+      return true
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete meeting.")
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function addTask(title: string, deadline: string, checkpointId: number | null, assigneeIds: string[], taskId: number | null) {
+    if (!selectedDate || snapshot.projectId === null || saving) return false
+    setSaving(true)
+    setError("")
+    try {
+      const response = await fetch(`/api/projects/${snapshot.projectId}/tasks${taskId === null ? "" : `/${taskId}`}`, {
+        method: taskId === null ? "POST" : "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, deadline, checkpointId, assigneeIds }),
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { message?: string } | null
+        throw new Error(result?.message ?? `Could not create task (HTTP ${response.status}).`)
+      }
+      window.dispatchEvent(new Event("project:data-saved"))
+      setSelectedDate(null)
+      setSelectedEventId(null)
+      return true
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save task.")
+      return false
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function addEvent(details: NewEventDetails) {
@@ -107,6 +167,19 @@ export default function Calendar({ snapshot }: { snapshot: ProjectSnapshot }) {
     <>
       {error && <p role="alert">{error}</p>}
       {saving && <p role="status">Saving…</p>}
+      <ContextMenu open={contextMenuOpen} onOpenChange={setContextMenuOpen}>
+        <ContextMenuTrigger asChild>
+          <div onContextMenu={(event) => {
+            const dayCell = (event.target as HTMLElement).closest<HTMLElement>("[data-date]")
+            const dateValue = dayCell?.dataset.date
+            if (!dateValue) return
+            const date = new Date(`${dateValue}T00:00:00`)
+            if (!Number.isNaN(date.getTime())) {
+              setSelectedEventId(null)
+              setSelectedDate(date)
+              setTaskSheetOpen(false)
+            }
+          }}>
       <EventCalendar
         availableViews={["dayGridMonth", "listWeek"]}
         fixedWeekCount={false}
@@ -125,26 +198,36 @@ export default function Calendar({ snapshot }: { snapshot: ProjectSnapshot }) {
           } catch (error) { revert(); setError(error instanceof Error ? error.message : "Reschedule failed"); }
           finally { setSaving(false); }
         }}
-        selectable
+        // selectable
         events={events}
-        dateClick={({ date }) => {
-          setSelectedEventId(null)
-          setSelectedDate(date)
-        }}
+
         eventClick={({ event }) => {
           const clickedEvent = events.find((item) => item.id === event.id)
           if (!clickedEvent) return
           setSelectedEventId(clickedEvent.id)
           setSelectedDate(clickedEvent.start)
+          setTaskSheetOpen(clickedEvent.id.startsWith("task:"))
         }}
       />
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <ContextMenuItem disabled={snapshot.projectId === null} onSelect={() => setTaskSheetOpen(false)}>
+            Add meeting
+          </ContextMenuItem>
+          <ContextMenuItem disabled={snapshot.projectId === null} onSelect={() => setTaskSheetOpen(true)}>
+            Add task
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
       <AddEvent
         date={selectedDate}
-        open={selectedDate !== null}
+        open={selectedDate !== null && !taskSheetOpen && !contextMenuOpen}
         onOpenChange={(open) => {
           if (!open) {
             setSelectedDate(null)
             setSelectedEventId(null)
+            setTaskSheetOpen(false)
           }
         }}
         deadlineOnly={selectedEventId?.startsWith("task:") ?? false}
@@ -153,6 +236,7 @@ export default function Calendar({ snapshot }: { snapshot: ProjectSnapshot }) {
           id: Number(selectedEventId.split(":")[1]),
         } : null}
         onAddEvent={addEvent}
+        onDeleteMeeting={deleteMeeting}
         eventTitle={selectedEvent?.title ?? null}
         initialValues={selectedEvent ? {
           title: selectedEvent.title,
@@ -162,6 +246,39 @@ export default function Calendar({ snapshot }: { snapshot: ProjectSnapshot }) {
           attendeeIds: selectedEvent.extendedProps.attendeeIds,
           boardItemIds: selectedEvent.extendedProps.boardItemIds,
         } : null}
+      />
+      <AddTask
+        date={selectedDate}
+        projectId={snapshot.projectId}
+        taskId={selectedEventId?.startsWith("task:") ? Number(selectedEventId.split(":")[1]) : null}
+        initialValues={selectedTask && selectedEvent ? {
+          title: selectedTask.title ?? selectedEvent.title,
+          deadline: selectedEvent.start,
+          checkpointId: selectedTask.checkpointId ?? null,
+          assigneeIds: selectedTask.assigneeIds ?? [],
+        } : null}
+        open={selectedDate !== null && taskSheetOpen}
+        onOpenChange={(open) => {
+          setTaskSheetOpen(open)
+          if (!open) setSelectedDate(null)
+        }}
+        onSubmit={addTask}
+        onDelete={async () => {
+          if (snapshot.projectId === null || !selectedEventId?.startsWith("task:") || saving) return false
+          setSaving(true)
+          setError("")
+          try {
+            const response = await fetch(`/api/projects/${snapshot.projectId}/tasks/${selectedEventId.split(":")[1]}`, { method: "DELETE", credentials: "include" })
+            if (!response.ok) throw new Error("Could not delete task.")
+            window.dispatchEvent(new Event("project:data-saved"))
+            setSelectedDate(null)
+            setSelectedEventId(null)
+            return true
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : "Could not delete task.")
+            return false
+          } finally { setSaving(false) }
+        }}
       />
     </>
   )

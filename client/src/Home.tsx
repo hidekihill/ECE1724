@@ -5,6 +5,8 @@ import Header from "./components/calendar/Header"
 import Boxes from "./components/calendar/Boxes"
 import ProjectLive, { type ProjectSnapshot } from "./realtime/ProjectLive"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Toaster } from "./components/ui/sonner"
+
 type Project = { id: number }
 
 export default function Home() {

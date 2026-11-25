@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useProjectLive, type RefreshResource } from "./useProjectLive";
 import type { Reminder } from "../../../server/src/realtime/events";
 
-export type SharedItem = { id: number; title?: string; text?: string; name?: string; section?: string; deadline?: string; startTime?: string; endTime?: string; description?: string | null; attendeeIds?: string[]; assigneeIds?: string[]; boardItemIds?: number[]; taskCount?: number };
+export type SharedItem = { id: number; title?: string; text?: string; name?: string; section?: string; deadline?: string; startTime?: string; endTime?: string; description?: string | null; attendeeIds?: string[]; assigneeIds?: string[]; checkpointId?: number | null; boardItemIds?: number[]; taskCount?: number };
 export type ProjectSnapshot = { projectId: number | null; resources: Record<string, SharedItem[]>; upcoming: Reminder[] };
 
 export default function ProjectLive({
@@ -47,8 +47,12 @@ export default function ProjectLive({
       void fetch(path, { credentials: "include", signal: controller.signal }).then(async (response) => {
         if (controller.signal.aborted || active.current !== id) return;
         if (!response.ok) {
-          if (response.status === 401 || (response.status === 404 && (key === "project" || key === "members" || key === "upcoming"))) { revoked(); return; }
-          if (response.status === 404) throw new Error("Project resource route was not found");
+          if (response.status === 401 || (response.status === 404 && key === "project")) { revoked(); return; }
+          if (response.status === 404) {
+            if (key === "upcoming") setUpcoming([]);
+            else if (key !== "project") setResources((current) => ({ ...current, [key]: [] }));
+            return;
+          }
           throw new Error("Could not refresh project data");
         }
         const data = await response.json();

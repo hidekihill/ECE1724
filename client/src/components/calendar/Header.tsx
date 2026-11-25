@@ -143,7 +143,11 @@ export default function Header({ liveStatus, liveMessage }: { liveStatus?: strin
                 Logged in as {sessionName}
               </div>
               <div className="flex flex-col">
-                  <Button type="button" onClick={() => authClient.signOut()}>Log out</Button>
+                  <Button type="button" onClick={() => {
+                      authClient.signOut()
+                      window.location.replace(`/`)}}
+                  >Log out
+                  </Button>
               </div>
           </div>
     </header>
