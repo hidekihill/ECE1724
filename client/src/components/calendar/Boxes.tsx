@@ -1,9 +1,19 @@
 import { useState, type FormEvent } from "react"
+import { Trash2Icon } from "lucide-react"
 import type { SharedItem } from "../../realtime/ProjectLive"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 const sections = [
   { key: "objective", tab: "objectives", label: "Objectives" },
@@ -19,6 +29,7 @@ export default function Boxes({ items, projectId }: { items?: SharedItem[]; proj
   const [saving, setSaving] = useState(false)
   const [editingItemId, setEditingItemId] = useState<number | null>(null)
   const [editText, setEditText] = useState("")
+  const [deleteTarget, setDeleteTarget] = useState<SharedItem | null>(null)
 
   async function editItem(event: FormEvent<HTMLFormElement>, itemId: number) {
     event.preventDefault()
@@ -38,6 +49,34 @@ export default function Boxes({ items, projectId }: { items?: SharedItem[]; proj
       window.dispatchEvent(new Event("project:data-saved"))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not update board item")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function deleteItem() {
+    if (projectId === null || deleteTarget === null || saving) return
+    setSaving(true)
+    setError("")
+    try {
+      const response = await fetch(`/api/projects/${projectId}/board-items/${deleteTarget.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      })
+      if (!response.ok) {
+        let message = "Could not delete board item"
+        try {
+          const body: { message?: string } = await response.json()
+          message = body.message ?? message
+        } catch {
+          // Keep the generic message if the response has no JSON body.
+        }
+        throw new Error(message)
+      }
+      setDeleteTarget(null)
+      window.dispatchEvent(new Event("project:data-saved"))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not delete board item")
     } finally {
       setSaving(false)
     }
@@ -84,18 +123,27 @@ export default function Boxes({ items, projectId }: { items?: SharedItem[]; proj
             <span>{item.text}</span>
             <div className="flex items-center gap-3">
               {item.taskCount !== undefined && key === "checkpoint" && <span className="text-muted-foreground">{item.taskCount} tasks</span>}
-              {projectId !== null && <Button type="button" variant="outline" size="sm" onClick={() => {
-                setEditingItemId(item.id)
-                setEditText(item.text ?? "")
-                setError("")
-              }}>Edit</Button>}
+              {projectId !== null && <>
+                <Button type="button" variant="outline" size="sm" onClick={() => {
+                  setEditingItemId(item.id)
+                  setEditText(item.text ?? "")
+                  setError("")
+                }}>Edit</Button>
+                <Button type="button" variant="destructive" size="sm" aria-label={`Delete board item ${item.text ?? item.id}`} onClick={() => {
+                  setDeleteTarget(item)
+                  setError("")
+                }}>
+                  <Trash2Icon aria-hidden="true" className="size-3.5" />
+                </Button>
+              </>}
             </div>
           </>
         )}
       </li>
     ))}</ul>
 
-  return (
+    return (
+      <>
     <Tabs value={sections.find((item) => item.key === section)?.tab} onValueChange={(tab) => {
       const selected = sections.find((item) => item.tab === tab)
       if (selected) setSection(selected.key)
@@ -115,5 +163,25 @@ export default function Boxes({ items, projectId }: { items?: SharedItem[]; proj
         </Card>
       </TabsContent>)}
     </Tabs>
+    <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => {
+      if (!open && !saving) setDeleteTarget(null)
+    }}>
+      <AlertDialogContent size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete board item?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This will permanently delete “{deleteTarget?.text}” and remove it from all tasks and meetings.
+          </AlertDialogDescription>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel variant="outline" disabled={saving}>Cancel</AlertDialogCancel>
+          <Button variant="destructive" onClick={() => void deleteItem()} disabled={saving}>
+            {saving ? "Deleting…" : "Delete"}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+            </AlertDialog>
+      </>
   )
 }

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+// import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
 import { io, type Socket } from "socket.io-client";
 import type { AccessNotice, ClientToServerEvents, ProjectResource, Reminder, ServerToClientEvents } from "../../../server/src/realtime/events";
 export type RefreshResource = ProjectResource | "all";
@@ -15,6 +17,14 @@ export function useProjectLive(projectId: number | null, onChanged: (resource: R
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const pending = new Set<RefreshResource>();
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({ withCredentials: true, autoConnect: false });
+    const updateMessages: Record<ProjectResource, string> = {
+      project: "Project details updated.",
+      members: "Project member list updated.",
+      tasks: "Tasks updated.",
+      meetings: "Calendar events updated.",
+      board: "Project board items updated.",
+      attachments: "Project attachments updated.",
+    };
     function refresh(resource: RefreshResource) {
       pending.add(resource);
       if (refreshTimer) return;
@@ -51,8 +61,9 @@ export function useProjectLive(projectId: number | null, onChanged: (resource: R
         const kind = change.resource === "tasks" ? "task" : "meeting";
         setReminders((items) => items.filter((item) => item.kind !== kind));
       }
+      toast.info(`${updateMessages[change.resource]}`)
       refresh(change.resource);
-    }
+  }
     function reminder(item: Reminder) {
       if (item.projectId !== projectId) return;
       setReminders((items) => [...items.filter((old) => !(old.kind === item.kind && old.itemId === item.itemId)), item].slice(-5));

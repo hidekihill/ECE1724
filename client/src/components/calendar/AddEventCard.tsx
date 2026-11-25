@@ -1,5 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react"
+import { Trash2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Input } from "@/components/ui/input"
 import EventAssociations from "../event/EventAssociations"
 import EventAttachments from "../event/EventAttachments"
@@ -11,6 +21,7 @@ export type { NewEventDetails } from "../event/types"
 
 type AddEventCardProps = {
   onSubmit: (details: NewEventDetails) => Promise<boolean>
+  onDeleteMeeting: () => Promise<boolean>
   deadlineOnly: boolean
   comboboxContainer: HTMLElement | null
   initialValues: NewEventDetails | null
@@ -20,6 +31,7 @@ type AddEventCardProps = {
 
 export default function AddEventCard({
   onSubmit,
+  onDeleteMeeting,
   deadlineOnly,
   comboboxContainer,
   initialValues,
@@ -37,6 +49,9 @@ export default function AddEventCard({
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([])
   const [membersError, setMembersError] = useState<string | null>(null)
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+  const [deleteMeetingOpen, setDeleteMeetingOpen] = useState(false)
+  const [deletingMeeting, setDeletingMeeting] = useState(false)
+  const [deleteMeetingError, setDeleteMeetingError] = useState("")
 
   useEffect(() => {
     const match = window.location.pathname.match(/^\/projects\/(\d+)\/?$/)
@@ -84,6 +99,19 @@ export default function AddEventCard({
     setSelectedBoardItemIds(initialValues?.boardItemIds ?? [])
     setSelectedFiles([])
   }, [open, initialValues?.title, initialValues?.description, initialValues?.startTime, initialValues?.endTime, initialValues?.attendeeIds, initialValues?.boardItemIds])
+
+  async function handleDeleteMeeting() {
+    if (deletingMeeting) return
+    setDeletingMeeting(true)
+    setDeleteMeetingError("")
+    try {
+      if (await onDeleteMeeting()) setDeleteMeetingOpen(false)
+    } catch (cause) {
+      setDeleteMeetingError(cause instanceof Error ? cause.message : "Could not delete meeting.")
+    } finally {
+      setDeletingMeeting(false)
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -162,11 +190,35 @@ export default function AddEventCard({
         open={open}
       />
 
-      <div className="flex justify-end">
-        <Button type="submit" disabled={submitting || !title.trim() || !startTime || (!deadlineOnly && (!endTime || endTime <= startTime))}>
+      <div className="flex justify-between">
+        {attachmentParent?.kind === "meeting" && <Button type="button" variant="destructive" onClick={() => {
+          setDeleteMeetingError("")
+          setDeleteMeetingOpen(true)
+        }}>
+          <Trash2Icon aria-hidden="true" className="size-3.5" />
+          Delete meeting
+        </Button>}
+        <Button type="submit" className="ml-auto" disabled={submitting || !title.trim() || !startTime || (!deadlineOnly && (!endTime || endTime <= startTime))}>
           Save
         </Button>
       </div>
+      <AlertDialog open={deleteMeetingOpen} onOpenChange={(open) => {
+        if (!open && !deletingMeeting) setDeleteMeetingOpen(false)
+      }}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete meeting?</AlertDialogTitle>
+            <AlertDialogDescription>This will permanently delete “{title || "this meeting"}”.</AlertDialogDescription>
+            {deleteMeetingError && <p role="alert" className="text-sm text-destructive">{deleteMeetingError}</p>}
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel variant="outline" disabled={deletingMeeting}>Cancel</AlertDialogCancel>
+            <Button type="button" variant="destructive" onClick={() => void handleDeleteMeeting()} disabled={deletingMeeting}>
+              {deletingMeeting ? "Deleting…" : "Delete"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   )
 }

@@ -13,6 +13,7 @@ type AddEventProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   onAddEvent: (details: NewEventDetails) => Promise<boolean>
+  onDeleteMeeting: () => Promise<boolean>
   deadlineOnly: boolean
   eventTitle: string | null
   initialValues: NewEventDetails | null
@@ -24,6 +25,7 @@ export default function AddEvent({
   open,
   onOpenChange,
   onAddEvent,
+  onDeleteMeeting,
   deadlineOnly,
   eventTitle,
   initialValues,
@@ -35,7 +37,7 @@ export default function AddEvent({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="data-[side=right]:sm:max-w-xs">
         <SheetHeader>
-          <SheetTitle>{eventTitle ?? "Add event"}</SheetTitle>
+          <SheetTitle>{eventTitle ?? "Add meeting"}</SheetTitle>
           <SheetDescription>
             {date ? date.toLocaleDateString() : "Add an event to the calendar."}
           </SheetDescription>
@@ -43,6 +45,7 @@ export default function AddEvent({
         <div ref={setComboboxContainer} className="p-4 pt-0">
           <AddEventCard
             onSubmit={onAddEvent}
+            onDeleteMeeting={onDeleteMeeting}
             deadlineOnly={deadlineOnly}
             comboboxContainer={comboboxContainer}
             initialValues={initialValues}

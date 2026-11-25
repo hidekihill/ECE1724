@@ -83,7 +83,7 @@ export default function EventAttachments({ parent, selectedFiles, onSelectedFile
         event.target.value = ""
       }} />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {(attachments.length > 0 || selectedFiles.length > 0) && <AttachmentGroup>
+      {(attachments.length > 0 || selectedFiles.length > 0) && <AttachmentGroup className="flex-wrap overflow-visible">
         {attachments.map((attachment) => <Attachment key={attachment.id}>
           <AttachmentMedia><Paperclip /></AttachmentMedia>
           <AttachmentContent>
