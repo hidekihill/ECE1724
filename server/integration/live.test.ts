@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { io } from "socket.io-client";
 import { app } from "../src/app.js";
 import { prisma } from "../src/db.js";
@@ -8,10 +8,13 @@ import { projectAccess } from "../src/realtime/access.js";
 import { createApplicationServer } from "../src/httpServer.js";
 import { createReminderScheduler } from "../src/reminders/scheduler.js";
 import { reminderStore } from "../src/reminders/store.js";
+import { spaces } from "../src/lib/spaces.js";
 
 if (process.env.ECE1724_INTEGRATION_TEST !== "1") throw new Error("Use a disposable migrated database and set ECE1724_INTEGRATION_TEST=1. This suite creates test accounts and records.");
 
 test("real auth, Prisma routes, removal, rescheduling and offline recovery", { timeout: 20000 }, async (t) => {
+  // Deleting a project also deletes its files in Spaces; no cloud access in this test.
+  mock.method(spaces, "deleteFilesWithPrefix", async () => 0);
   const { httpServer, realtime } = createApplicationServer(app, { access: projectAccess, allowedOrigins: ["http://localhost:5173"] });
   httpServer.listen(0, "127.0.0.1");
   await once(httpServer, "listening");
