@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import ProjectLive from "../src/realtime/ProjectLive";
 const callbacks = vi.hoisted(() => ({ refresh: (_resource: string) => {}, revoked: () => {} }));
@@ -7,7 +7,7 @@ vi.mock("../src/realtime/useProjectLive", () => ({ useProjectLive: (_id: number 
   callbacks.refresh = refresh; callbacks.revoked = revoked;
   return { status: "Live", reminders: [], dismiss: () => {} };
 } }));
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.pushState({}, "", "/"); });
 test("upcoming data refreshes independently of missing routes and clears after revocation", async () => {
   const onSnapshot = vi.fn();
   vi.stubGlobal("fetch", vi.fn(async (path: string) => {
@@ -19,13 +19,12 @@ test("upcoming data refreshes independently of missing routes and clears after r
     else return new Response("{}", { status: 404 });
     return new Response(JSON.stringify(data), { status: 200 });
   }));
+  // The project now comes from the URL (/projects/:id) instead of a picker.
+  window.history.pushState({}, "", "/projects/1");
   render(<ProjectLive onSnapshot={onSnapshot} />);
-  await screen.findByRole("option", { name: "Demo" });
-  fireEvent.change(screen.getByLabelText("Project"), { target: { value: "1" } });
   act(() => callbacks.refresh("all"));
-  await screen.findByText(/Upcoming sync/);
   await waitFor(() => expect(onSnapshot.mock.calls.at(-1)?.[0].upcoming).toHaveLength(1));
+  expect(onSnapshot.mock.calls.at(-1)?.[0].upcoming[0].title).toBe("Upcoming sync");
   act(() => callbacks.revoked());
   await waitFor(() => expect(onSnapshot.mock.calls.at(-1)?.[0]).toEqual({ projectId: null, resources: {}, upcoming: [] }));
-  expect(screen.queryByText(/Upcoming sync/)).toBeNull();
 });
