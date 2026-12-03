@@ -314,24 +314,8 @@ paths:
     get:
       operationId: listTasks
       tags: [Tasks]
-      summary: List a project's tasks (optionally between two dates)
-      description: |
-        Used by the calendar. Returns tasks whose deadline is within `[from, to)`.
-        Without `from`/`to`, returns all tasks in the project.
-      parameters:
-        - $ref: "#/components/parameters/From"
-        - $ref: "#/components/parameters/To"
-        - name: status
-          in: query
-          required: false
-          schema:
-            $ref: "#/components/schemas/TaskStatus"
-        - name: assigneeId
-          in: query
-          required: false
-          description: Only tasks assigned to this user.
-          schema:
-            type: string
+      summary: List a project's tasks
+      description: Used by the calendar. Returns every task in the project.
       responses:
         "200":
           description: Tasks, ordered by deadline.
@@ -341,8 +325,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Task"
-        "400":
-          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -372,24 +354,10 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/tasks/{taskId}:
+  /api/projects/{projectId}/tasks/{taskId}:
     parameters:
+      - $ref: "#/components/parameters/ProjectId"
       - $ref: "#/components/parameters/TaskId"
-    get:
-      operationId: getTask
-      tags: [Tasks]
-      summary: Get one task
-      responses:
-        "200":
-          description: The task.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Task"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
     patch:
       operationId: updateTask
       tags: [Tasks]
@@ -422,10 +390,14 @@ paths:
       operationId: deleteTask
       tags: [Tasks]
       summary: Delete a task
-      description: "Also deletes the task's attachments. Sends `project:changed` with `resource: tasks`."
+      description: |
+        Its assignee and attachment rows are deleted with it. The attachment files stay in Spaces.
+        Sends `project:changed` with `resource: tasks`.
       responses:
         "204":
           description: Task deleted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -438,13 +410,8 @@ paths:
     get:
       operationId: listMeetings
       tags: [Meetings]
-      summary: List a project's meetings (optionally between two dates)
-      description: |
-        Used by the calendar. Returns meetings that overlap `[from, to)`
-        (start before `to` and end after `from`). Without `from`/`to`, returns all meetings.
-      parameters:
-        - $ref: "#/components/parameters/From"
-        - $ref: "#/components/parameters/To"
+      summary: List a project's meetings
+      description: Used by the calendar. Returns every meeting in the project.
       responses:
         "200":
           description: Meetings, ordered by start time.
@@ -454,8 +421,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Meeting"
-        "400":
-          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -465,8 +430,8 @@ paths:
       tags: [Meetings]
       summary: Create a meeting
       description: |
-        Overlaps with attendees' other meetings are a **warning**, not an error: the meeting
-        is still created and `overlaps` lists the clashes. Sends `project:changed` with `resource: meetings`.
+        `boardItemIds` links existing board items (for example decisions) to this meeting.
+        Sends `project:changed` with `resource: meetings`, and with `resource: board` when board items are linked.
       requestBody:
         required: true
         content:
@@ -475,11 +440,11 @@ paths:
               $ref: "#/components/schemas/MeetingInput"
       responses:
         "201":
-          description: Meeting created, with any overlap warnings.
+          description: Meeting created.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MeetingWithOverlaps"
+                $ref: "#/components/schemas/Meeting"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -487,31 +452,18 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/meetings/{meetingId}:
+  /api/projects/{projectId}/meetings/{meetingId}:
     parameters:
+      - $ref: "#/components/parameters/ProjectId"
       - $ref: "#/components/parameters/MeetingId"
-    get:
-      operationId: getMeeting
-      tags: [Meetings]
-      summary: Get one meeting
-      responses:
-        "200":
-          description: The meeting.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Meeting"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
     patch:
       operationId: updateMeeting
       tags: [Meetings]
       summary: Edit a meeting (also used for drag-to-reschedule)
       description: |
         Send only the fields that change. Changing `startTime` resets `remindedAt`; changing only `endTime` does not.
-        Sending `attendeeIds` replaces the whole list. Sends `project:changed` with `resource: meetings`.
+        Sending `attendeeIds` or `boardItemIds` replaces the whole list.
+        Sends `project:changed` with `resource: meetings`, and with `resource: board` when `boardItemIds` is sent.
       requestBody:
         required: true
         content:
@@ -520,11 +472,11 @@ paths:
               $ref: "#/components/schemas/MeetingUpdate"
       responses:
         "200":
-          description: Meeting updated, with any overlap warnings.
+          description: Meeting updated.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MeetingWithOverlaps"
+                $ref: "#/components/schemas/Meeting"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -536,28 +488,31 @@ paths:
       tags: [Meetings]
       summary: Delete a meeting
       description: |
-        Also deletes the meeting's attachments. Decisions linked to the meeting stay on the board
-        (their `meetingId` becomes null). Sends `project:changed` with `resource: meetings`.
+        Its attendee and attachment rows are deleted with it; the attachment files stay in Spaces.
+        Board items linked to the meeting stay on the board (their `meetingId` becomes null).
+        Sends `project:changed` with `resource: meetings` and `resource: board`.
       responses:
         "204":
           description: Meeting deleted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
 
   # ------------------------------------------------------------------- Board
-  /api/projects/{projectId}/board:
+  /api/projects/{projectId}/board-items:
     parameters:
       - $ref: "#/components/parameters/ProjectId"
     get:
       operationId: listBoardItems
       tags: [Board]
       summary: List all board items in a project
-      description: The frontend groups them by `section`. Checkpoints include their progress.
+      description: The frontend groups them by `section`. Each item includes how many tasks link to it.
       responses:
         "200":
-          description: Board items, ordered by id.
+          description: Board items, ordered by section, then id.
           content:
             application/json:
               schema:
@@ -593,9 +548,10 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /api/board-items/{itemId}:
+  /api/projects/{projectId}/board-items/{boardItemId}:
     parameters:
-      - $ref: "#/components/parameters/ItemId"
+      - $ref: "#/components/parameters/ProjectId"
+      - $ref: "#/components/parameters/BoardItemId"
     patch:
       operationId: updateBoardItem
       tags: [Board]
@@ -630,6 +586,8 @@ paths:
       responses:
         "204":
           description: Board item deleted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -854,8 +812,8 @@ components:
       schema:
         type: integer
         minimum: 1
-    ItemId:
-      name: itemId
+    BoardItemId:
+      name: boardItemId
       in: path
       required: true
       schema:
@@ -875,25 +833,6 @@ components:
       description: Better Auth user id.
       schema:
         type: string
-    From:
-      name: from
-      in: query
-      required: false
-      description: Start of the date window (inclusive), UTC.
-      schema:
-        type: string
-        format: date-time
-      example: "2026-11-01T00:00:00Z"
-    To:
-      name: to
-      in: query
-      required: false
-      description: End of the date window (exclusive), UTC.
-      schema:
-        type: string
-        format: date-time
-      example: "2026-12-01T00:00:00Z"
-
   responses:
     BadRequest:
       description: The request body or query is missing fields or has invalid values.
@@ -1056,7 +995,7 @@ components:
 
     Task:
       type: object
-      required: [id, projectId, checkpointId, title, deadline, status, remindedAt, assigneeIds]
+      required: [id, projectId, checkpointId, title, deadline, status, remindedAt, importId, checkpoint, assigneeIds]
       properties:
         id:
           type: integer
@@ -1082,6 +1021,15 @@ components:
           format: date-time
           nullable: true
           description: When the reminder was sent (set by the reminder job).
+        importId:
+          type: string
+          nullable: true
+          description: Reserved for calendar (.ics) import; null for tasks created in the app.
+        checkpoint:
+          description: The linked checkpoint, or null.
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/BoardItemFields"
         assigneeIds:
           type: array
           items:
@@ -1096,6 +1044,7 @@ components:
         deadline:
           type: string
           format: date-time
+          description: ISO 8601 with a time zone offset, e.g. 2026-11-20T15:00:00Z.
         status:
           $ref: "#/components/schemas/TaskStatus"
         checkpointId:
@@ -1104,7 +1053,7 @@ components:
           description: Must be a checkpoint in the same project.
         assigneeIds:
           type: array
-          description: Must be members of the project.
+          description: Must be members of the project, with no duplicates.
           items:
             type: string
     TaskUpdate:
@@ -1129,7 +1078,7 @@ components:
 
     Meeting:
       type: object
-      required: [id, projectId, title, startTime, endTime, remindedAt, attendeeIds]
+      required: [id, projectId, title, description, startTime, endTime, remindedAt, importId, attendeeIds, boardItemIds]
       properties:
         id:
           type: integer
@@ -1140,6 +1089,10 @@ components:
         title:
           type: string
           example: Weekly sync
+        description:
+          type: string
+          nullable: true
+          example: Agree on the demo script
         startTime:
           type: string
           format: date-time
@@ -1152,10 +1105,19 @@ components:
           type: string
           format: date-time
           nullable: true
+        importId:
+          type: string
+          nullable: true
+          description: Reserved for calendar (.ics) import; null for meetings created in the app.
         attendeeIds:
           type: array
           items:
             type: string
+        boardItemIds:
+          type: array
+          description: Board items linked to this meeting, for example decisions made in it.
+          items:
+            type: integer
     MeetingInput:
       type: object
       required: [title, startTime, endTime]
@@ -1163,18 +1125,27 @@ components:
         title:
           type: string
           minLength: 1
+        description:
+          type: string
+          nullable: true
         startTime:
           type: string
           format: date-time
+          description: ISO 8601 with a time zone offset.
         endTime:
           type: string
           format: date-time
           description: Must be after startTime.
         attendeeIds:
           type: array
-          description: Must be members of the project.
+          description: Must be members of the project, with no duplicates.
           items:
             type: string
+        boardItemIds:
+          type: array
+          description: Must be board items in the same project, with no duplicates.
+          items:
+            type: integer
     MeetingUpdate:
       type: object
       minProperties: 1
@@ -1182,6 +1153,9 @@ components:
         title:
           type: string
           minLength: 1
+        description:
+          type: string
+          nullable: true
         startTime:
           type: string
           format: date-time
@@ -1192,27 +1166,12 @@ components:
           type: array
           items:
             type: string
-    MeetingWithOverlaps:
-      allOf:
-        - $ref: "#/components/schemas/Meeting"
-        - type: object
-          required: [overlaps]
-          properties:
-            overlaps:
-              type: array
-              description: Attendees who already have another meeting at this time (a warning only).
-              items:
-                type: object
-                required: [userId, meetingId, title]
-                properties:
-                  userId:
-                    type: string
-                  meetingId:
-                    type: integer
-                  title:
-                    type: string
+        boardItemIds:
+          type: array
+          items:
+            type: integer
 
-    BoardItem:
+    BoardItemFields:
       type: object
       required: [id, projectId, section, text, meetingId]
       properties:
@@ -1230,18 +1189,17 @@ components:
         meetingId:
           type: integer
           nullable: true
-          description: For decisions, the meeting where the decision was made.
-        progress:
-          type: object
-          description: Only for checkpoints. Counted from the tasks linked to this checkpoint.
-          required: [done, total]
+          description: The meeting this item is linked to, for example where a decision was made.
+    BoardItem:
+      allOf:
+        - $ref: "#/components/schemas/BoardItemFields"
+        - type: object
+          required: [taskCount]
           properties:
-            done:
+            taskCount:
               type: integer
-              example: 7
-            total:
-              type: integer
-              example: 10
+              example: 3
+              description: How many tasks link to this item (used for checkpoints).
     BoardItemInput:
       type: object
       required: [section, text]
@@ -1254,7 +1212,7 @@ components:
         meetingId:
           type: integer
           nullable: true
-          description: Only for decisions. Must be a meeting in the same project.
+          description: Must be a meeting in the same project.
     BoardItemUpdate:
       type: object
       minProperties: 1

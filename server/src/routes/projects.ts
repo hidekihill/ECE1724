@@ -1,4 +1,3 @@
-import { realtimeFor } from "../realtime/publisher.js";
 // Projects: /api/projects (see the Projects section of openapi.yaml).
 // requireAuth runs before this router (see app.ts), so req.user is always set.
 import { Router } from "express";
@@ -11,8 +10,8 @@ import { membersRouter } from "./members.js";
 import { tasksRouter } from "./tasks.js";
 import { meetingsRouter } from "./meetings.js";
 import { boardRouter } from "./board.js";
-// After Hira's attachments PR is merged, uncomment to delete a project's files from Spaces:
-// import { deleteProjectFiles } from "../lib/attachmentFiles.js";
+import { deleteProjectFiles } from "../lib/attachmentFiles.js";
+import { realtimeFor } from "../realtime/publisher.js";
 
 export const projectsRouter = Router();
 
@@ -144,8 +143,9 @@ projectsRouter.patch("/:projectId", requireMember, requireOwner, async (req, res
 projectsRouter.delete("/:projectId", requireMember, requireOwner, async (req, res) => {
   const { projectId } = req.membership!;
 
-  // The database does not delete files in Spaces, so remove them first (Hira's helper).
-  // await deleteProjectFiles(projectId);
+  // The database does not delete files in Spaces, so remove them first. If this fails,
+  // the project is kept, so no rows are left pointing at files that are gone.
+  await deleteProjectFiles(projectId);
 
   await prisma.project.delete({ where: { id: projectId } });
 
