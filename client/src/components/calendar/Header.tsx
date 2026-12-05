@@ -51,8 +51,10 @@ export default function Header({ liveStatus, liveMessage }: { liveStatus?: strin
   }, [loadProjects])
 
   return (
-    <header className="backdrop-blur-lg flex justify-between w-full border-b">
-      <NavigationMenu className="max-w-none flex-none justify-start m-5">
+    // On phones the title takes its own row and the menu and user box wrap below it;
+    // from the sm breakpoint up, all three sit in one row.
+    <header className="backdrop-blur-lg flex flex-wrap items-center justify-between w-full border-b">
+      <NavigationMenu className="max-w-none flex-none justify-start m-2 sm:m-5">
         <NavigationMenuList className="flex-none justify-start">
           {/*Project List dropdown*/}
           <NavigationMenuItem>
@@ -129,8 +131,8 @@ export default function Header({ liveStatus, liveMessage }: { liveStatus?: strin
             projectId={editingProjectId}
             onCreated={() => void loadProjects()}
           />
-          <div className="flex flex-col items-center justify-center px-4 py-3 text-center">
-            <div className="text-2xl font-semibold">
+          <div className="order-first flex w-full flex-col items-center justify-center px-4 py-3 text-center sm:order-none sm:w-auto">
+            <div className="text-xl font-semibold sm:text-2xl">
               {currentProject?.name}
             </div>
             {liveStatus && <div className="text-xs text-muted-foreground" role="status">Realtime: {liveStatus}</div>}
@@ -138,7 +140,7 @@ export default function Header({ liveStatus, liveMessage }: { liveStatus?: strin
           </div>
 
           {/*display current user session*/}
-          <div className="p-5">
+          <div className="p-2 text-sm sm:p-5 sm:text-base">
             <div className="flex flex-col">
                 Logged in as {sessionName}
               </div>

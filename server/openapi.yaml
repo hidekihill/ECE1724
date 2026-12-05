@@ -391,7 +391,7 @@ paths:
       tags: [Tasks]
       summary: Delete a task
       description: |
-        Its assignee and attachment rows are deleted with it. The attachment files stay in Spaces.
+        Its assignee and attachment rows, and its files in Spaces, are deleted with it.
         Sends `project:changed` with `resource: tasks`.
       responses:
         "204":
@@ -488,7 +488,7 @@ paths:
       tags: [Meetings]
       summary: Delete a meeting
       description: |
-        Its attendee and attachment rows are deleted with it; the attachment files stay in Spaces.
+        Its attendee and attachment rows, and its files in Spaces, are deleted with it.
         Board items linked to the meeting stay on the board (their `meetingId` becomes null).
         Sends `project:changed` with `resource: meetings` and `resource: board`.
       responses:

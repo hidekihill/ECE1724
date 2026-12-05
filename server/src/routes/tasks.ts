@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError, parseBody } from "../middleware/errorHandler.js";
 import { requireMember } from "../middleware/requireMember.js";
+import { deleteTaskFiles } from "../lib/attachmentFiles.js";
 import { realtimeFor } from "../realtime/publisher.js";
 
 export const tasksRouter = Router({ mergeParams: true });
@@ -97,8 +98,11 @@ tasksRouter.delete("/:taskId", requireMember, async (req, res) => {
   const { projectId } = req.membership!;
   const taskId = Number(req.params.taskId);
   if (!Number.isInteger(taskId) || taskId < 1) throw new HttpError(400, "taskId must be a positive integer");
-  const result = await prisma.task.deleteMany({ where: { id: taskId, projectId } });
-  if (result.count === 0) throw new HttpError(404, "Task not found");
+  const task = await prisma.task.findFirst({ where: { id: taskId, projectId } });
+  if (!task) throw new HttpError(404, "Task not found");
+  // The database deletes the attachment rows, but not the files in Spaces, so remove them first.
+  await deleteTaskFiles(projectId, taskId);
+  await prisma.task.delete({ where: { id: taskId } });
   await realtimeFor(req).publishChange({ projectId, resource: "tasks" });
   res.status(204).end();
 });

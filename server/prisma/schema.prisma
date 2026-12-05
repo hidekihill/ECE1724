@@ -191,13 +191,14 @@ model TaskAssignee {
 
 // A meeting with a start and end time.
 model Meeting {
-  id         Int       @id @default(autoincrement())
-  projectId  Int       @map("project_id")
-  title      String
-  startTime  DateTime  @map("start_time") @db.Timestamptz(3)
-  endTime    DateTime  @map("end_time") @db.Timestamptz(3)
-  remindedAt DateTime? @map("reminded_at") @db.Timestamptz(3)
-  importId   String?   @map("import_id")
+  id          Int       @id @default(autoincrement())
+  projectId   Int       @map("project_id")
+  title       String
+  description String?
+  startTime   DateTime  @map("start_time") @db.Timestamptz(3)
+  endTime     DateTime  @map("end_time") @db.Timestamptz(3)
+  remindedAt  DateTime? @map("reminded_at") @db.Timestamptz(3)
+  importId    String?   @map("import_id")
 
   project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   attendees   MeetingAttendee[]
