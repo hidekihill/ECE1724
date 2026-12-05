@@ -131,7 +131,13 @@ npm test -w server             # server unit tests (needs the database running)
 cd client && npm test          # frontend tests
 ```
 
-> **TODO (Muhammad):** add the integration test command, which needs a separate throwaway database and `ECE1724_INTEGRATION_TEST=1`.
+The end-to-end integration test signs up real accounts and creates records, so run it only against a throwaway database (create it, then run `npx prisma migrate deploy` in `server/` with its URL):
+
+```bash
+ECE1724_INTEGRATION_TEST=1 DATABASE_URL=<throwaway database URL> npm run test:integration -w server
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every pull request and every push to `main`: server type-check, unit tests, integration test (against a fresh Postgres) and build, plus the frontend tests and build.
 
 ## Deployment Information
 

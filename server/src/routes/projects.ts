@@ -15,7 +15,9 @@ import { realtimeFor } from "../realtime/publisher.js";
 
 export const projectsRouter = Router();
 
-// Members of a project: /api/projects/:projectId/members (see members.ts).
+// Routers for the things inside a project. All of them require project membership:
+// the members router gets requireMember here, once for all its routes; the tasks, meetings
+// and board routers add requireMember to each of their own routes.
 projectsRouter.use("/:projectId/members", requireMember, membersRouter);
 projectsRouter.use("/:projectId/tasks", tasksRouter);
 projectsRouter.use("/:projectId/meetings", meetingsRouter);
@@ -134,6 +136,7 @@ projectsRouter.patch("/:projectId", requireMember, requireOwner, async (req, res
     data: { name: body.name, description: body.description, startDate, endDate },
   });
 
+  // Tell open clients to reload the project (sent after the change is saved).
   await realtimeFor(req).publishChange({ projectId, resource: "project" });
   res.json(toJson(project, role));
 });
@@ -149,6 +152,7 @@ projectsRouter.delete("/:projectId", requireMember, requireOwner, async (req, re
 
   await prisma.project.delete({ where: { id: projectId } });
 
+  // Tell open clients the project is gone, and remove them from its live room.
   realtimeFor(req).projectDeleted(projectId);
   res.status(204).end();
 });

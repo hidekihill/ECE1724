@@ -1,11 +1,12 @@
-import { realtimeFor } from "../realtime/publisher.js";
 // Members: /api/projects/:projectId/members (see the Members section of openapi.yaml).
 // Mounted inside projectsRouter after requireMember, so req.user and req.membership are always set.
+// After each change, open clients get a "members" signal and reload the member list.
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError, parseBody } from "../middleware/errorHandler.js";
 import { requireOwner } from "../middleware/requireMember.js";
+import { realtimeFor } from "../realtime/publisher.js";
 
 // mergeParams lets this router read :projectId from the parent path.
 export const membersRouter = Router({ mergeParams: true });
@@ -130,6 +131,7 @@ membersRouter.delete("/:userId", async (req, res) => {
     prisma.projectMember.delete({ where: { userId_projectId: { userId, projectId } } }),
   ]);
 
+  // Disconnect the removed person from this project's live room right away.
   realtimeFor(req).removeMember(projectId, userId);
   await realtimeFor(req).publishChange({ projectId, resource: "members" });
   res.status(204).end();

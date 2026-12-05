@@ -1,0 +1,67 @@
+# Runs on every pull request and every push to main.
+# Server: type-check, unit tests, end-to-end integration test, build (against a throwaway Postgres).
+# Client: tests and build.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: planner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d planner"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://app:app@localhost:5432/planner
+      # CI-only values; real secrets are never needed because Spaces is faked in the tests.
+      BETTER_AUTH_SECRET: ci-only-secret-not-used-anywhere-else
+      BETTER_AUTH_URL: http://localhost:3000
+      CLIENT_URL: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Create the database tables
+        working-directory: server
+        run: npx prisma migrate deploy && npx prisma generate
+      - run: npm run typecheck -w server
+      - run: npm test -w server
+      - name: End-to-end integration test (the CI database is disposable)
+        run: npm run test:integration -w server
+        env:
+          ECE1724_INTEGRATION_TEST: "1"
+      - run: npm run build -w server
+
+  client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
