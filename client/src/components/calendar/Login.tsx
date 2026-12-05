@@ -88,7 +88,8 @@ export function Login() {
                         <Button type="submit" className="w-full" disabled={submitting}>
                             {submitting ? "Please wait…" : signingUp ? "Sign up" : "Login"}
                         </Button>
-                        <Button variant="link" onClick={() => {
+                        {/* type="button" so switching modes never submits the form */}
+                        <Button type="button" variant="link" onClick={() => {
                                 setError("")
                                 setSigningUp((value) => !value)
                             }}>
