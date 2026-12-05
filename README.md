@@ -49,20 +49,53 @@ delete the TODO line. Before submitting, this must return nothing:  grep -n "TOD
 
 ### Database Design
 
-> **TODO (Hira), ~300 words:** the tables and how they link (reuse slide 3), and the rules the database enforces (unique memberships, allowed values, cascading deletes, attachment belongs to one task or one meeting).
+All app data lives in PostgreSQL and is managed with Prisma: one schema file (`server/prisma/schema.prisma`) and migrations in `server/prisma/migrations`. The first migration creates every table at once, so a fresh clone gets the full schema with one command.
+
+The schema has 12 tables: four required by Better Auth (`user`, `session`, `account`, `verification`) and eight app tables.
+
+| Table | What it stores |
+| :-- | :-- |
+| `projects` | Name, description, optional start and end dates |
+| `project_members` | Who belongs to each project, with role `owner` or `member` |
+| `tasks` / `task_assignees` | Tasks with a deadline and status (`todo`, `in_progress`, `done`), and who works on each |
+| `meetings` / `meeting_attendees` | Meetings with start and end times, and who attends |
+| `board_items` | Board notes, each in one section: `objective`, `decision`, `checkpoint` or `open_item` |
+| `attachments` | File details and the file's location (storage key) in Spaces |
+
+**Everything belongs to a project.** Tasks, meetings and board items store a `project_id`, and attachments reach their project through their task or meeting. One membership check, "is this user in `project_members` for this project?", therefore protects all data. A task can count towards one checkpoint, and a decision can point to the meeting where it was made.
+
+**The database enforces the key rules itself**, so a bug in a route cannot break them:
+
+- **No duplicates:** `project_members`, `task_assignees` and `meeting_attendees` use two-column primary keys.
+- **Allowed values only:** roles, task statuses and board sections are PostgreSQL enums.
+- **Safe deletes:** deleting a project cascades to everything inside it. Deleting a checkpoint or a meeting only clears the link (`SET NULL`), so tasks and decisions are kept.
+- **One parent per file:** a `CHECK` constraint requires exactly one of `task_id` or `meeting_id`. Prisma cannot express this, so it is written in SQL in the first migration.
+
+Times are stored in UTC (`timestamptz`). Indexes on `(project_id, deadline)` and `(project_id, start_time)` serve the calendar's date-range queries.
 
 ### File Storage
 
-> **TODO (Hira), ~200 words:** presigned upload and download flow, how a file row links to its task or meeting, type and size limits, and that deleting a project also deletes its files in Spaces.
+Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server uses the AWS SDK pointed at the Spaces endpoint. **Files never pass through our server**: it checks access and signs short-lived links, and the browser talks to Spaces directly. This keeps large uploads off the API.
+
+**Upload (three steps):**
+
+1. `POST /api/attachments/upload-url` with the file's name, type, size and its `taskId` or `meetingId`. The server checks that the user is a project member, the type is allowed (PDF, PNG, JPEG, Word, PowerPoint, plain text) and the size is at most 10 MB. It returns a presigned upload URL, valid for 5 minutes and signed for that exact type and size.
+2. The browser `PUT`s the file straight to Spaces.
+3. `POST /api/attachments` confirms. The server checks that the key belongs to that task or meeting, then asks Spaces for the stored file's size and type. Only if they match does it save the row; otherwise it deletes the file and returns 400.
+
+**Storage keys** look like `projects/<id>/meetings/<id>/<uuid>-<name>`. The random UUID prevents overwrites and guessing, and keeps each project's files under one prefix. Keys are never sent to the browser.
+
+**Download** returns a 5-minute presigned URL after a fresh membership check, and the file saves under its original name. Only the uploader or the project owner can delete a file. **Deleting a project also deletes its files in Spaces.**
 
 ## Features
 
 > **TODO (everyone, owner writes their own part), ~700 words.** For each feature: what it does, and which course requirement it meets.
 > - Calendar, tasks and meetings, overlap warning (Hideki)
 > - Project board with four sections; checkpoint progress from linked tasks (Hideki)
-> - Attachments on tasks and meetings (Hira)
 > - **Advanced feature 1: authentication and authorization (Son).** Better Auth email/password sessions; owner/member roles; 401 / 404 / 403 rules; last owner cannot leave (409).
 > - **Advanced feature 2: real-time updates and reminders (Muhammad).** One Socket.IO room per project, change signals then refetch, removed members cut off, reminder pop-ups. Adapt `docs/realtime.md`.
+
+- **Attachments on tasks and meetings (core requirement: file handling with cloud storage).** Members can attach notes, slides and other documents to any task or meeting, see each item's files newest first, download them, and delete their own files (owners can delete any). Files go directly from the browser to DigitalOcean Spaces using 5-minute presigned links, and the server confirms each upload against what actually arrived before saving it. The database links every file to exactly one task or meeting, so access follows project membership and files are removed with their project. All attachment routes are documented in the OpenAPI contract and covered by unit tests that use a fake Spaces client.
 
 ### Limitations
 
@@ -108,11 +141,26 @@ npx prisma generate            # generate the Prisma client
 cd ..
 ```
 
-> **TODO (Hira):** confirm these steps on a fresh clone; mention `npm run db:psql` and `npx prisma studio` for inspecting data.
+These steps were verified on a fresh clone. To check the result or inspect data:
+
+- List the tables: `docker compose exec db psql -U app -d planner -c "\dt"` (12 tables, plus Prisma's `_prisma_migrations`)
+- Open a `psql` shell: `npm run db:psql` (on Windows, if this fails because of the quotes in the script, use `docker compose exec db psql -U app -d planner`)
+- Browse the data in the browser: `npm run db:studio -w server` (Prisma Studio)
 
 ### Cloud Storage Configuration
 
-> **TODO (Hira), ~120 words:** create the bucket (region `tor1`, file listing restricted), add the CORS rule (origin `http://localhost:5173`, methods `PUT` and `GET`), create a Spaces key, and fill the four `SPACES_*` variables.
+1. In DigitalOcean, create a Space in region `tor1` with **file listing restricted** (files stay private; the app only uses signed links).
+2. In the Space's **Settings → CORS**, add a rule: origin `http://localhost:5173`, methods `PUT` and `GET`, allowed header `Content-Type`. Without it, the browser blocks uploads.
+3. Under **API → Spaces Keys**, create an access key and copy the key and secret (the secret is shown once).
+4. Fill these in `.env`:
+
+| Variable | Value |
+| :-- | :-- |
+| `SPACES_REGION` | `tor1` |
+| `SPACES_BUCKET` | the Space's name |
+| `SPACES_KEY` / `SPACES_SECRET` | the access key and secret |
+
+The server starts without these values; attachment routes return an error naming the missing variable until they are set.
 
 ### Local Development and Testing
 
@@ -155,7 +203,7 @@ The application is not deployed; it runs locally as described in the Development
 
 - **Muhammad Ozair:**
 - **Hideki Hill:**
-- **Hira Irfan:**
+- **Hira Irfan:** Database and file storage. Designed the eight app tables and their rules, and wrote the first Prisma migration that creates the full schema, including the hand-written `CHECK` constraint (#24). Wrote the OpenAPI contract for all routes and served it with Swagger UI at `/api/docs` (#25). Built the attachments feature end to end on the backend: upload-link, confirm, list, download and delete routes, the DigitalOcean Spaces integration with presigned URLs, file-cleanup helpers, and unit tests with a fake Spaces client (#31). Wrote the database, attachments and API contract parts of the proposal, and presented the data model and core workflow slides.
 - **Son Tung Le:**
 
 ## Lessons Learned and Concluding Remarks
