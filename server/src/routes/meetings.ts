@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { HttpError, parseBody } from "../middleware/errorHandler.js";
 import { requireMember } from "../middleware/requireMember.js";
+import { deleteMeetingFiles } from "../lib/attachmentFiles.js";
 import { realtimeFor } from "../realtime/publisher.js";
 
 export const meetingsRouter = Router({ mergeParams: true });
@@ -140,8 +141,11 @@ meetingsRouter.delete("/:meetingId", requireMember, async (req, res) => {
   const { projectId } = req.membership!;
   const meetingId = Number(req.params.meetingId);
   if (!Number.isInteger(meetingId) || meetingId < 1) throw new HttpError(400, "meetingId must be a positive integer");
-  const result = await prisma.meeting.deleteMany({ where: { id: meetingId, projectId } });
-  if (result.count === 0) throw new HttpError(404, "Meeting not found");
+  const meeting = await prisma.meeting.findFirst({ where: { id: meetingId, projectId } });
+  if (!meeting) throw new HttpError(404, "Meeting not found");
+  // The database deletes the attachment rows, but not the files in Spaces, so remove them first.
+  await deleteMeetingFiles(projectId, meetingId);
+  await prisma.meeting.delete({ where: { id: meetingId } });
   await realtimeFor(req).publishChange({ projectId, resource: "meetings" });
   await realtimeFor(req).publishChange({ projectId, resource: "board" });
   res.status(204).end();
