@@ -73,22 +73,35 @@ Additionally, all key features above should be gated by membership to a given pr
 
 > **TODO (Son), ~100 words:** single server (no Redis), last save wins on concurrent edits, reminders only reach members who are online, no `.ics` import.
 
-## User Guide
+## User Guide ((incomplete))
 
 > **TODO (Hideki), ~600 words with screenshots:** sign up and log in, create a project, add members, add a task or meeting, attach a file, use the board, see a live update in a second browser. Store screenshots under `docs/images/` and link them with relative paths so they show on GitHub.
 
-- After launching both client and server, localhost:5173 displays the login page
-- Click sign up to create an account
-- Upon signing up, the root url displays that you have no projects
-- Click the dropdown to create a new project, you will be the owner. Add a title and members
-- Click the dropdown to navigate to the new project, and you are routed to projects/id. clicking the dropdown again allows you to edit or delete the project
-- Right click a calendar day to add a meeting or task
-- Fill in the information and optionally associate board items, members, or files
+- After launching both client and server with the npm run dev commands, localhost:5173 displays the login page
+- Click sign up to create a new user and account, or log in with the existing credentials show below
+![](docs/images/01-signup.png)
+- Upon signing up with a new account, the authentication gate is passed, and the root URL displays the Home page with no projects (since the user is not yet authorized on any existing projects)
+![](docs/images/02-landing.png)
+- To create a new project, click the dropdown in the navigation menu at the upper lefthand corner of the window. A newly created project assigns the session user as the designated “owner” of the project, authorized with delete and edit permissions 
+![](docs/images/03-createproject.png)
+- Refresh the page or click the dropdown to navigate to the newly created project, and you are routed to projects/[id], clicking the dropdown again allows you to edit the current project
+- To add a calendar event, right click the day that you want to add to. Select “meeting” or “task” and fill out the required details, optionally inviting members, associating board items, and attaching files
+![](docs/images/04-projecthome.png)
+![](docs/images/05-selecttime.png)
+![](docs/images/06-addmembers.png)
+![](docs/images/07-addfile.png)
 - After saving the event, a pop-up will appear in the bottom righthand corner of the window for all members indicating that the calendar has updated
 - To view the live pop-ups as another user, open an incognito tab and log in as another user, navigate to the same project, and make a change to the project
-- To edit the event, click it on the calendar and the sheet will open to edit
+![](docs/images/08-seconduser.png)
+![](docs/images/09-liveupdates.png)
+- To edit the event, click it on the calendar and the sheet will open to edit the existing details. Click save to save the changes
 - Navigate the board of items below the calendar, and add an item by filling the field at the bottom of each section
-- checkpoints can be associated to a calendar task
+- Checkpoints are special board items: they can be associated with a task 
+![](docs/images/10-boardtaskupdate.png)
+- Creating a task follows the same method as creating a meeting, but with a single deadline time, no file attachments, and a status
+- tasks may be assigned to a project member, and have status options, including todo, in progress, and complete 
+![](docs/images/11-createtask.png)
+![](docs/images/12-checkpointtask.png)
 
 ## Development Guide
 
@@ -172,7 +185,7 @@ The application is not deployed; it runs locally as described in the Development
 > **TODO (each person writes their own), ~100 words each:** main areas and pull requests. This must match the Git history.
 
 - **Muhammad Ozair:**
-- **Hideki Hill:**
+- **Hideki Hill:** Frontend UI `client`, socket.io integration, BetterAuth integration, and route integration. Designed the layout, structure, and user interface. Decided on shadcn/ui components and manually constructed components, and final layout and importing to Home.tsx. Wrote board, meetings, and tasks routes. Adapted socket.io live updates to pop-up notifications. Presented live demo during project presentation, recorded video demonstration of core and advanced features, and wrote User Guide section of final report. Finalized the motivation, problem statement, and project objectives.
 - **Hira Irfan:**
 - **Son Tung Le:**
 
