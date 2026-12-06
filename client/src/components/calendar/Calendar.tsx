@@ -75,7 +75,7 @@ export default function Calendar({ snapshot }: { snapshot: ProjectSnapshot }) {
     }
   }
 
-  async function addTask(title: string, deadline: string, checkpointId: number | null, assigneeIds: string[], taskId: number | null) {
+  async function addTask(title: string, deadline: string, checkpointId: number | null, assigneeIds: string[], status: "todo" | "in_progress" | "done", taskId: number | null) {
     if (!selectedDate || snapshot.projectId === null || saving) return false
     setSaving(true)
     setError("")
@@ -84,7 +84,7 @@ export default function Calendar({ snapshot }: { snapshot: ProjectSnapshot }) {
         method: taskId === null ? "POST" : "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, deadline, checkpointId, assigneeIds }),
+        body: JSON.stringify({ title, deadline, checkpointId, assigneeIds, status }),
       })
       if (!response.ok) {
         const result = await response.json().catch(() => null) as { message?: string } | null
@@ -256,6 +256,7 @@ export default function Calendar({ snapshot }: { snapshot: ProjectSnapshot }) {
           deadline: selectedEvent.start,
           checkpointId: selectedTask.checkpointId ?? null,
           assigneeIds: selectedTask.assigneeIds ?? [],
+          status: selectedTask.status ?? "todo",
         } : null}
         open={selectedDate !== null && taskSheetOpen}
         onOpenChange={(open) => {

@@ -22,7 +22,7 @@ const sections = [
   { key: "checkpoint", tab: "checkpoints", label: "Checkpoints" },
 ] as const
 
-export default function Boxes({ items, projectId }: { items?: SharedItem[]; projectId: number | null }) {
+export default function Board({ items, projectId }: { items?: SharedItem[]; projectId: number | null }) {
   const [section, setSection] = useState<(typeof sections)[number]["key"]>("objective")
   const [text, setText] = useState("")
   const [error, setError] = useState("")
@@ -48,7 +48,7 @@ export default function Boxes({ items, projectId }: { items?: SharedItem[]; proj
       setEditText("")
       window.dispatchEvent(new Event("project:data-saved"))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update board item")
+      setError("Could not update board item")
     } finally {
       setSaving(false)
     }
@@ -76,7 +76,7 @@ export default function Boxes({ items, projectId }: { items?: SharedItem[]; proj
       setDeleteTarget(null)
       window.dispatchEvent(new Event("project:data-saved"))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not delete board item")
+      setError("Could not delete board item")
     } finally {
       setSaving(false)
     }
@@ -111,7 +111,7 @@ export default function Boxes({ items, projectId }: { items?: SharedItem[]; proj
         {editingItemId === item.id ? (
           <form onSubmit={(event) => void editItem(event, item.id)} className="flex w-full gap-2">
             <Input aria-label={`Edit board item ${item.id}`} value={editText} onChange={(event) => setEditText(event.target.value)} autoFocus />
-            <Button type="submit" disabled={saving || !editText.trim()}>{saving ? "Saving…" : "Save"}</Button>
+            <Button type="submit" disabled={saving || !editText.trim()}>Save</Button>
             <Button type="button" variant="outline" disabled={saving} onClick={() => {
               setEditingItemId(null)
               setEditText("")
@@ -176,12 +176,10 @@ export default function Boxes({ items, projectId }: { items?: SharedItem[]; proj
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel variant="outline" disabled={saving}>Cancel</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void deleteItem()} disabled={saving}>
-            {saving ? "Deleting…" : "Delete"}
-          </Button>
+          <Button variant="destructive" onClick={() => void deleteItem()} disabled={saving}>Delete</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
-            </AlertDialog>
+    </AlertDialog>
       </>
   )
 }

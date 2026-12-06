@@ -7,15 +7,16 @@ import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import type { BoardItem, ProjectMember } from "../event/types"
 import EventTimeFields from "../event/EventTimeFields"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 type AddTaskProps = {
   date: Date | null
   projectId: number | null
   taskId: number | null
-  initialValues: { title: string; deadline: Date; checkpointId: number | null; assigneeIds: string[] } | null
+  initialValues: { title: string; deadline: Date; checkpointId: number | null; assigneeIds: string[]; status: "todo" | "in_progress" | "done" } | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSubmit: (title: string, deadline: string, checkpointId: number | null, assigneeIds: string[], taskId: number | null) => Promise<boolean>
+  onSubmit: (title: string, deadline: string, checkpointId: number | null, assigneeIds: string[], status: "todo" | "in_progress" | "done", taskId: number | null) => Promise<boolean>
   onDelete: () => Promise<boolean>
 }
 
@@ -31,6 +32,7 @@ export default function AddTask({ date, projectId, taskId, initialValues, open, 
   const [checkpoints, setCheckpoints] = useState<BoardItem[]>([])
   const [checkpointId, setCheckpointId] = useState<number | null>(null)
   const [assigneeIds, setAssigneeIds] = useState<string[]>([])
+  const [status, setStatus] = useState<"todo" | "in_progress" | "done">("todo")
   const [optionsError, setOptionsError] = useState<string | null>(null)
   const [optionsContainer, setOptionsContainer] = useState<HTMLFormElement | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -53,7 +55,7 @@ export default function AddTask({ date, projectId, taskId, initialValues, open, 
       setMembers(projectMembers)
       setCheckpoints(boardItems.filter((item) => item.section === "checkpoint"))
     }).catch((cause: unknown) => {
-      if (!controller.signal.aborted) setOptionsError(cause instanceof Error ? cause.message : "Could not load task options.")
+      if (!controller.signal.aborted) setOptionsError("Could not load task options.")
     })
     return () => controller.abort()
   }, [open, projectId])
@@ -64,7 +66,8 @@ export default function AddTask({ date, projectId, taskId, initialValues, open, 
     setDeadline(toLocalTime(initialValues?.deadline ?? date))
     setCheckpointId(initialValues?.checkpointId ?? null)
     setAssigneeIds(initialValues?.assigneeIds ?? [])
-  }, [open, date, taskId, initialValues?.title, initialValues?.deadline, initialValues?.checkpointId, initialValues?.assigneeIds])
+    setStatus(initialValues?.status ?? "todo")
+  }, [open, date, taskId, initialValues?.title, initialValues?.deadline, initialValues?.checkpointId, initialValues?.assigneeIds, initialValues?.status])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -73,18 +76,16 @@ export default function AddTask({ date, projectId, taskId, initialValues, open, 
     const deadlineDate = new Date(date)
     deadlineDate.setHours(hours, minutes, 0, 0)
     setSaving(true)
-    try {
-      if (await onSubmit(title.trim(), deadlineDate.toISOString(), checkpointId, assigneeIds, taskId)) onOpenChange(false)
-    } finally {
-      setSaving(false)
-    }
+      try {
+          if (await onSubmit(title.trim(), deadlineDate.toISOString(), checkpointId, assigneeIds, status, taskId)) onOpenChange(false)
+      } finally { setSaving(false) }
   }
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="data-[side=right]:sm:max-w-xs">
         <SheetHeader>
-          <SheetTitle>{taskId ? "Edit task" : "Add task"}</SheetTitle>
+          <SheetTitle>Task</SheetTitle>
           <SheetDescription>{date ? date.toLocaleDateString() : "Add a task to the calendar."}</SheetDescription>
         </SheetHeader>
         <form ref={setOptionsContainer} onSubmit={submit} className="space-y-4 p-4 pt-0">
@@ -100,6 +101,17 @@ export default function AddTask({ date, projectId, taskId, initialValues, open, 
             onEndTimeChange={() => {}}
             comboboxContainer={optionsContainer}
           />
+          <div>
+            <label htmlFor="calendar-task-status" className="mb-1 block text-sm font-medium">Status</label>
+            <Select value={status} onValueChange={(value) => setStatus(value as "todo" | "in_progress" | "done")}>
+              <SelectTrigger id="calendar-task-status" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todo">To do</SelectItem>
+                <SelectItem value="in_progress">In progress</SelectItem>
+                <SelectItem value="done">Complete</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div>
             <label htmlFor="calendar-task-checkpoint" className="mb-1 block text-sm font-medium">Checkpoint (optional)</label>
             <Combobox items={checkpoints.map((item) => item.id)} value={checkpointId} onValueChange={(value) => setCheckpointId(value as number | null)} itemToStringLabel={(id: number) => checkpoints.find((item) => item.id === id)?.text ?? String(id)}>
@@ -125,14 +137,14 @@ export default function AddTask({ date, projectId, taskId, initialValues, open, 
             {taskId !== null && <Button type="button" variant="destructive" onClick={() => { setDeleteError(""); setDeleteOpen(true) }}>
               <Trash2Icon aria-hidden="true" className="size-3.5" /> Delete task
             </Button>}
-            <Button type="submit" className="ml-auto" disabled={saving || !title.trim() || !deadline}>{saving ? "Saving…" : taskId ? "Save changes" : "Save task"}</Button>
+            <Button type="submit" className="ml-auto" disabled={saving || !title.trim() || !deadline}>Save</Button>
           </div>
         </form>
         <AlertDialog open={deleteOpen} onOpenChange={(value) => { if (!value && !deleting) setDeleteOpen(false) }}>
           <AlertDialogContent size="sm">
             <AlertDialogHeader>
               <AlertDialogTitle>Delete task?</AlertDialogTitle>
-              <AlertDialogDescription>This will permanently delete “{title || "this task"}”.</AlertDialogDescription>
+              <AlertDialogDescription>This will permanently delete the task and associated meetings and files.</AlertDialogDescription>
               {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -142,9 +154,9 @@ export default function AddTask({ date, projectId, taskId, initialValues, open, 
                 try {
                   if (await onDelete()) { setDeleteOpen(false); onOpenChange(false) }
                 } catch (cause) {
-                  setDeleteError(cause instanceof Error ? cause.message : "Could not delete task.")
+                  setDeleteError("Could not delete task.")
                 } finally { setDeleting(false) }
-              }}>{deleting ? "Deleting…" : "Delete"}</Button>
+              }}>Delete</Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

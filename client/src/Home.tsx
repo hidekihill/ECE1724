@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 
 import Calendar from "./components/calendar/Calendar"
 import Header from "./components/calendar/Header"
-import Boxes from "./components/calendar/Boxes"
+import Board from "./components/calendar/Board"
 import ProjectLive, { type ProjectSnapshot } from "./realtime/ProjectLive"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
@@ -103,7 +103,12 @@ export default function Home() {
                                 {snapshot.upcoming.map((item) => (
                                     <li id={`upcoming-${item.kind}-${item.itemId}`} key={`${item.kind}-${item.itemId}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                                         <span><span className="font-medium">{item.title}</span><span className="ml-2 text-sm text-muted-foreground">{item.kind}</span></span>
-                                        <time className="text-sm text-muted-foreground" dateTime={item.startsAt}>{new Date(item.startsAt).toLocaleString()}</time>
+                                        <time className="text-sm text-muted-foreground" dateTime={item.startsAt}>
+                                          {new Date(item.startsAt).toLocaleTimeString([], {
+                                              hour: "2-digit",
+                                              minute: "2-digit",
+                                            })}
+                                        </time>
                                     </li>
                                 ))}
                             </ul>
@@ -114,7 +119,7 @@ export default function Home() {
             </main>}
 
             <div className="flex justify-center w-full p-5">
-                <Boxes items={snapshot.resources.board} projectId={snapshot.projectId} />
+                <Board items={snapshot.resources.board} projectId={snapshot.projectId} />
             </div>
         </>
     )

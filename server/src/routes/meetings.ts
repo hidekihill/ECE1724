@@ -100,9 +100,15 @@ meetingsRouter.patch("/:meetingId", requireMember, async (req, res) => {
   const meetingId = Number(req.params.meetingId);
   if (!Number.isInteger(meetingId) || meetingId < 1) throw new HttpError(400, "meetingId must be a positive integer");
   const body = parseBody(meetingUpdate, req.body);
-  const current = await prisma.meeting.findFirst({ where: { id: meetingId, projectId } });
+  const current = await prisma.meeting.findFirst({
+    where: { id: meetingId, projectId },
+    include: { decisions: { select: { id: true } } },
+  });
   if (!current) throw new HttpError(404, "Meeting not found");
   checkTimeOrder(body.startTime ?? current.startTime.toISOString(), body.endTime ?? current.endTime.toISOString());
+  const boardItemsChanged = body.boardItemIds !== undefined &&
+    (body.boardItemIds.length !== current.decisions.length ||
+      body.boardItemIds.some((id) => !current.decisions.some((item) => item.id === id)));
   await validateAttendees(projectId, body.attendeeIds);
   await validateBoardItems(projectId, body.boardItemIds);
   const meeting = await prisma.$transaction(async (tx) => {
@@ -133,7 +139,7 @@ meetingsRouter.patch("/:meetingId", requireMember, async (req, res) => {
     return tx.meeting.findUniqueOrThrow({ where: { id: meetingId }, include: includeMeeting });
   });
   await realtimeFor(req).publishChange({ projectId, resource: "meetings" });
-  if (body.boardItemIds !== undefined) await realtimeFor(req).publishChange({ projectId, resource: "board" });
+  if (boardItemsChanged) await realtimeFor(req).publishChange({ projectId, resource: "board" });
   res.json(toJson(meeting));
 });
 
