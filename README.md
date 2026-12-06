@@ -172,33 +172,88 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 - After launching both client and server with the npm run dev commands, localhost:5173 displays the login page
 - Click sign up to create a new user and account, or log in with the existing credentials show below
 <details>
-  <summary>Click to view image</summary>
+  <summary>Click for image of login/signup display</summary>
   <br>
-  <img src="docs/images/01-signup.png" width="400">
+  <img src="docs/images/01-signup.png" width="650">
 </details>
 
 - Upon signing up with a new account, the authentication gate is passed, and the root URL displays the Home page with no projects (since the user is not yet authorized on any existing projects)
-![](docs/images/02-landing.png)
+<details>
+  <summary>Click for image initial landing display</summary>
+  <br>
+  <img src="" width="650">
+</details>
 - To create a new project, click the dropdown in the navigation menu at the upper lefthand corner of the window. A newly created project assigns the session user as the designated “owner” of the project, authorized with delete and edit permissions 
-![](docs/images/03-createproject.png)
+
+<details>
+  <summary>Click for image of project creation sheet</summary>
+  <br>
+  <img src="docs/images/03-createproject.png" width="650">
+</details>
 - Refresh the page or click the dropdown to navigate to the newly created project, and you are routed to projects/[id], clicking the dropdown again allows you to edit the current project
 - To add a calendar event, right click the day that you want to add to. Select “meeting” or “task” and fill out the required details, optionally inviting members, associating board items, and attaching files
-![](docs/images/04-projecthome.png)
-![](docs/images/05-selecttime.png)
-![](docs/images/06-addmembers.png)
-![](docs/images/07-addfile.png)
+
+<details>
+  <summary>Click for image of generic project homepage</summary>
+  <br>
+  <img src="docs/images/04-projecthome.png" width="650">
+</details>
+
+<details>
+  <summary>Click for image of event sheet</summary>
+  <br>
+  <img src="docs/images/05-selecttime.png" width="650">
+</details>
+
+<details>
+  <summary>Click for image of event sheet</summary>
+  <br>
+  <img src="docs/images/06-addmembers.png" width="650">
+</details>
+
+<details>
+  <summary>Click for image of editing event sheet</summary>
+  <br>
+  <img src="docs/images/07-addfile.png" width="650">
+</details>
+
 - After saving the event, a pop-up will appear in the bottom righthand corner of the window for all members indicating that the calendar has updated
 - To view the live pop-ups as another user, open an incognito tab and log in as another user, navigate to the same project, and make a change to the project
-![](docs/images/08-seconduser.png)
-![](docs/images/09-liveupdates.png)
+
+<details>
+  <summary>Click for image of second live user</summary>
+  <br>
+  <img src="docs/images/08-seconduser.png" width="650">
+</details>
+
+<details>
+  <summary>Click for image dual live updates</summary>
+  <br>
+  <img src="docs/images/09-liveupdates.png" width="650">
+</details>
 - To edit the event, click it on the calendar and the sheet will open to edit the existing details. Click save to save the changes
 - Navigate the board of items below the calendar, and add an item by filling the field at the bottom of each section
 - Checkpoints are special board items: they can be associated with a task 
-![](docs/images/10-boardtaskupdate.png)
+
+<details>
+  <summary>Click for image of live update notifications</summary>
+  <br>
+  <img src="docs/images/10-boardtaskupdate.png" width="650">
+</details>
 - Creating a task follows the same method as creating a meeting, but with a single deadline time, no file attachments, and a status
-- tasks may be assigned to a project member, and have status options, including todo, in progress, and complete 
-![](docs/images/11-createtask.png)
-![](docs/images/12-checkpointtask.png)
+- Tasks may be assigned to a project member, and have status options (todo, in progress, complete)
+
+<details>
+  <summary>Click for image of task creation sheet</summary>
+  <br>
+  <img src="docs/images/11-createtask.png" width="650">
+</details>
+
+<details>
+  <summary>Click for image task creation sheet</summary>
+  <br>
+  <img src="docs/images/12-checkpointtask.png" width="650">
+</details>
 
 ## Development Guide
 
