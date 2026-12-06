@@ -2,12 +2,6 @@
 
 A lightweight project planner for small engineering and student teams: a shared calendar of tasks and meetings, a project board, and file attachments, with live updates for every member.
 
-<!--
-Final report for ECE1724 (due Dec 6, 11:59 PM). Limit: 5000 words for this file.
-Each section has a "TODO (owner)" line with a word budget. Replace it with the real text, then
-delete the TODO line. Before submitting, this must return nothing:  grep -n "TODO" README.md
--->
-
 ## Team Information
 
 | Name | Student Number | Email |
@@ -17,13 +11,11 @@ delete the TODO line. Before submitting, this must return nothing:  grep -n "TOD
 | Hira Irfan | 1008603370 | hira.irfan@mail.utoronto.ca |
 | Son Tung Le | 1011809893 | sontung.le@mail.utoronto.ca |
 
-> **TODO (everyone):** confirm your email is the one you check; it may be used for clarification requests.
-
 ## Video Demo
 
-> **TODO (Muhammad):** link to the 2–5 minute video (YouTube, Dropbox or Google Drive, viewable without asking for access).
+> **TODO (Hideki):** link to the 2–5 minute video (YouTube, Dropbox or Google Drive, viewable without asking for access).
 
-## Motivation
+## Motivation 
 ### Problem Statement
 Student and engineering teams coordinate work across disconnected tools: deadlines in Quercus, files in cloud drives, and key decisions and tasks written across different systems and files. A changed deadline or attachment can leave teammates working from outdated information, while project decisions lack a shared record. Existing tools such as GitHub and Outlook support parts of this workflow, but teams must connect scheduling, task ownership, and decision history themselves. There is a need for a platform that brings these functions into one lightweight workspace, reducing context-switching and making responsibilities, upcoming milestones, and supporting files visible together.
 
@@ -41,19 +33,68 @@ Additionally, all key features above should be gated by membership to a given pr
 
 ## Technical Stack and Architecture
 
-> **TODO (Son), ~500 words:**
-> - Approach: separate React frontend and Express backend (Option B), and why (long-running server for Socket.IO; parallel work against a shared API contract).
-> - Diagram from `docs/proposal.md` (text diagram, or an image stored in this repo).
-> - One request end to end: session cookie → `requireAuth` → `requireMember` → Prisma → response → Socket.IO signal → other clients refetch.
-> - Table: each required technology and where it is used.
+We chose a **separate React frontend and Express backend** (Option B). Express is a long-running server, which Socket.IO needs to hold one open connection per browser, and the written API contract (`server/openapi.yaml`) let frontend and backend work proceed in parallel.
 
-| Layer | Technology |
-| :-- | :-- |
-| Frontend | React (Vite), TypeScript, Tailwind CSS, shadcn/ui, FullCalendar |
-| Backend | Express 5, TypeScript, Better Auth, Socket.IO, zod |
-| Database | PostgreSQL 16 (Docker), Prisma ORM with migrations |
-| File storage | DigitalOcean Spaces (S3-compatible) with presigned URLs |
-| API documentation | OpenAPI (`server/openapi.yaml`), served at `/api/docs` |
+| Layer | Technology | Where |
+| :-- | :-- | :-- |
+| Frontend | React (Vite), TypeScript, Tailwind CSS, shadcn/ui, FullCalendar | `client/` |
+| Backend | Express 5, TypeScript, Better Auth, Socket.IO, zod | `server/src/` |
+| Database | PostgreSQL 16 (Docker), Prisma ORM with migrations | `server/prisma/` |
+| File storage | DigitalOcean Spaces (S3-compatible) with presigned URLs | `server/src/lib/spaces.ts` |
+| API documentation | OpenAPI, served with Swagger UI at `/api/docs` | `server/openapi.yaml` |
+| Testing and CI | Node test runner, Vitest, GitHub Actions | `server/tests/`, `client/tests/`, `.github/workflows/` |
+
+### Architecture
+
+```text
+                  ┌──────────────────────────────┐
+                  │   Browser: React frontend    │
+                  │   Calendar · Board · Files   │
+                  └──┬────────────┬───────────┬──┘
+       REST API      │            ▲ Socket.IO │  upload/download
+       (JSON)        │            │ (live)    │  using a temporary link
+                     ▼            ▼           ▼
+          ┌─────────────────────────┐   ┌──────────────────────┐
+          │    Express backend      │   │  DigitalOcean Spaces │
+          │  Auth · REST · Socket.IO│   │   (file storage)     │
+          │  Signs temporary links  │   └──────────────────────┘
+          │  Reminder job (1 min)   │
+          └───────────┬─────────────┘
+                      │ Prisma
+                      ▼
+          ┌─────────────────────────┐
+          │   PostgreSQL database   │
+          └─────────────────────────┘
+```
+
+In development the Vite server proxies `/api` and `/socket.io` to Express, so the browser sees a single origin and the session cookie is sent without any CORS setup.
+
+### One request, end to end
+
+Editing a task (`PATCH /api/projects/:projectId/tasks/:taskId`) runs these steps in order:
+
+1. **Authenticate** (`requireAuth`): Better Auth reads the session cookie and returns the user. No valid session returns **401**.
+2. **Authorize** (`requireMember`): look up the user in `project_members` for this project. Not a member, or no such project, returns **404**. Owner-only actions add `requireOwner`, which returns **403** to plain members.
+3. **Validate** the body with zod. Invalid input returns **400**.
+4. **Save** with Prisma. Multi-row changes (for example, a meeting and its linked board items) run in one transaction.
+5. **Signal**: after the save, Socket.IO sends `project:changed` with `{ projectId, resource }` to the project's room.
+6. **Refetch**: every other open browser reloads that resource through the same REST route, so steps 1–3 apply to them too.
+
+Every error, from our routes or from Better Auth, has the same shape: `{ "message": "...", "code": "..." }`.
+
+**Why we built it this way**
+
+- **Signal, then refetch.** The socket never carries data, so access rules live in one place, the REST routes. The cost is one extra request per change.
+- **404, not 403, for outsiders.** A non-member cannot tell whether a project exists. 403 is reserved for members trying an owner-only action.
+- **One server, no Redis.** Socket.IO rooms work within one process, which is enough for small teams. Several servers would need a shared adapter.
+- **Files skip the server.** Express only checks access and signs short-lived links, so large uploads never load the API.
+
+### Proposal feedback and how we addressed it
+
+| TA feedback | What we built | Verified by |
+| :-- | :-- | :-- |
+| A member removed while the project is open could stay in the Socket.IO room and keep receiving signals and reminders. | Removing a member immediately drops all of that user's open tabs from the room and notifies them (`project:access-revoked`). As a second guard, the server re-checks the session and membership before every event it sends, so even a missed removal stops delivery. | `server/tests/realtime.test.ts` ("member removal immediately notifies every tab and blocks reminders"), `server/tests/projects.test.ts`, and the end-to-end test in `server/integration/live.test.ts` |
+| If a meeting is moved after its reminder was sent, should members be reminded again, including someone who was offline? | Yes. A database trigger clears `reminded_at` whenever a task's deadline or a meeting's start time changes, so the reminder is sent again for the new time, even when the change comes from outside our routes. The "Upcoming in the next 24 hours" list never filters by `reminded_at`, so a member who was offline sees the current schedule when they return. | `server/tests/reminders.test.ts` ("reminders reset on schedule changes, recover offline, and do not repeat") and `server/integration/live.test.ts` |
 
 ### Database Design
 
@@ -100,14 +141,29 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 > **TODO (everyone, owner writes their own part), ~700 words.** For each feature: what it does, and which course requirement it meets.
 > - Calendar, tasks and meetings, overlap warning (Hideki)
 > - Project board with four sections; checkpoint progress from linked tasks (Hideki)
-> - **Advanced feature 1: authentication and authorization (Son).** Better Auth email/password sessions; owner/member roles; 401 / 404 / 403 rules; last owner cannot leave (409).
 > - **Advanced feature 2: real-time updates and reminders (Muhammad).** One Socket.IO room per project, change signals then refetch, removed members cut off, reminder pop-ups. Adapt `docs/realtime.md`.
 
 - **Attachments on tasks and meetings (core requirement: file handling with cloud storage).** Members can attach notes, slides and other documents to any task or meeting, see each item's files newest first, download them, and delete their own files (owners can delete any). Files go directly from the browser to DigitalOcean Spaces using 5-minute presigned links, and the server confirms each upload against what actually arrived before saving it. The database links every file to exactly one task or meeting, so access follows project membership and files are removed with their project. All attachment routes are documented in the OpenAPI contract and covered by unit tests that use a fake Spaces client.
 
+- **Advanced feature 1: user authentication and authorization.** Users sign up and log in with email and password through Better Auth (`server/src/auth.ts`), which hashes passwords, stores sessions in PostgreSQL and sets an HttpOnly, SameSite=Lax cookie that lasts 7 days. On top of that, our own middleware decides what each user may do, using the user ID from the session, never one sent by the browser:
+
+  | Situation | Result |
+  | :-- | :-- |
+  | No valid session | 401 |
+  | Not a member of the project (or it does not exist) | 404 |
+  | A member trying an owner action: edit or delete the project, manage members | 403 |
+  | Removing or demoting the last owner | 409 (`LAST_OWNER`) |
+
+  Owners add members by email; any member can leave. Removing a member also takes them off the project's tasks and meetings, and disconnects them from its live updates at once. Socket.IO joins reuse the same session and membership check. These rules are covered by integration tests against the real database (`server/tests/projects.test.ts`) and by frontend tests for the login form (`client/tests/Login.test.tsx`).
+
 ### Limitations
 
-> **TODO (Son), ~100 words:** single server (no Redis), last save wins on concurrent edits, reminders only reach members who are online, no `.ics` import.
+- **One server.** Live updates use Socket.IO rooms inside one Express process; running several servers would need a shared adapter such as Redis.
+- **Last save wins.** Two people editing the same item at once do not see a conflict; the later save is kept, and both screens refresh to it.
+- **Reminders reach only members who are online.** Missed pop-ups are not replayed, though the "Upcoming in the next 24 hours" list shows them on the next visit.
+- **No email verification or password reset.** Better Auth supports both, but they need an email service, which was out of scope.
+- **Not deployed.** The app runs locally; only file storage is in the cloud.
+- **No calendar (`.ics`) import.** It was a stretch goal, dropped in favour of tests and CI.
 
 ## User Guide ((incomplete))
 
@@ -162,7 +218,7 @@ cp .env.example .env
 | `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_KEY`, `SPACES_SECRET` | DigitalOcean Spaces bucket and access key |
 | `REMINDER_LEAD_MINUTES` | How many minutes before a deadline or meeting the reminder is sent (default 15) |
 
-> **TODO (Son):** state "Credentials sent to TA" here once the two emails are sent.
+Credentials sent to TA.
 
 ### Database Initialization
 
@@ -225,8 +281,6 @@ GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every pull requ
 
 The application is not deployed; it runs locally as described in the Development Guide. Only file storage is in the cloud (DigitalOcean Spaces).
 
-> **TODO (everyone):** update this section if we deploy before Dec 6; otherwise delete this line.
-
 ## AI Assistance & Verification (Summary)
 
 > **TODO (Muhammad), ~300 words:** where AI meaningfully helped, one representative mistake or limitation it had (details in `ai-session.md`), and how we checked correctness (unit and integration tests, curl checks, two-browser manual checks). Do not paste prompts here.
@@ -238,8 +292,10 @@ The application is not deployed; it runs locally as described in the Development
 - **Muhammad Ozair:**
 - **Hideki Hill:** Frontend UI `client`, socket.io integration, BetterAuth integration, and route integration. Designed the layout, structure, and user interface. Decided on shadcn/ui components and manually constructed components, and final layout and importing to Home.tsx. Wrote board, meetings, and tasks routes. Adapted socket.io live updates to pop-up notifications. Presented live demo during project presentation, recorded video demonstration of core and advanced features, and wrote User Guide section of final report. Finalized the motivation, problem statement, and project objectives.
 - **Hira Irfan:** Database and file storage. Designed the eight app tables and their rules, and wrote the first Prisma migration that creates the full schema, including the hand-written `CHECK` constraint (#24). Wrote the OpenAPI contract for all routes and served it with Swagger UI at `/api/docs` (#25). Built the attachments feature end to end on the backend: upload-link, confirm, list, download and delete routes, the DigitalOcean Spaces integration with presigned URLs, file-cleanup helpers, and unit tests with a fake Spaces client (#31). Wrote the database, attachments and API contract parts of the proposal, and presented the data model and core workflow slides.
-- **Son Tung Le:**
+- **Son Tung Le:** Authentication, authorization and architecture. Wrote the proposal's architecture section and diagram (#7, #10, #11). Set up repository layout, Docker Postgres and the Express server with the shared error format (#17, #18, #20). Integrated Better Auth with Prisma (#19, #27), built the `requireAuth`, `requireMember` and `requireOwner` middleware and the project and member routes (#28, #30), and connected login to the frontend (#32). Structured the final report, synced the API contract and fixed the frontend tests (#38). Added Spaces cleanup on delete, integration tests for the access rules, the responsive header and the CI workflow (#39).
 
 ## Lessons Learned and Concluding Remarks
 
-> **TODO (everyone), ~250 words:** what worked (shared API contract first, small PRs), what we would change, and final reflections.
+- **Agree on the contract first, then keep it in sync.** Writing `server/openapi.yaml` before the routes let four people build in parallel. It also drifted once the task, meeting and board routes changed shape, and nothing caught it until a manual check before submission. Next time we would check the contract against the routes in CI.
+- **Small pull requests, verified as they land.** Each PR did one thing and came with `curl` checks or tests, which made reviews quick and kept `main` working. Adding CI earlier would have caught the stale frontend tests and the broken build on `main` sooner.
+- **Feedback is cheapest at the proposal stage.** Both of the TA's edge cases, removed members and rescheduled reminders, were designed in from the start, so each became a test rather than a late fix.
