@@ -8,7 +8,6 @@ import {
     NavigationMenu,
     NavigationMenuContent,
     NavigationMenuItem,
-    NavigationMenuLink,
     NavigationMenuList,
     NavigationMenuTrigger,
 } from "@/components/ui/navigation-menu"
@@ -105,20 +104,6 @@ export default function Header({ liveStatus, liveMessage }: { liveStatus?: strin
             </NavigationMenuContent>
           </NavigationMenuItem>
 
-          {/*Docs dropdown, TBC after DO implementation*/}
-          <NavigationMenuItem>
-            <NavigationMenuTrigger>Docs</NavigationMenuTrigger>
-            <NavigationMenuContent>
-                <ul className="w-60 text-sm m-1.5">
-                    <li>PDFs</li>
-                    <li>Slides</li>
-                </ul>
-            </NavigationMenuContent>
-          </NavigationMenuItem>
-          <NavigationMenuItem>
-            <NavigationMenuLink href="https://github.com/hidekihill/ECE1724">GitHub</NavigationMenuLink>
-          </NavigationMenuItem>
-
         </NavigationMenuList>
         </NavigationMenu>
 
@@ -131,7 +116,7 @@ export default function Header({ liveStatus, liveMessage }: { liveStatus?: strin
             projectId={editingProjectId}
             onCreated={() => void loadProjects()}
           />
-          <div className="order-first flex w-full flex-col items-center justify-center px-4 py-3 text-center sm:order-none sm:w-auto">
+          <div className="order-first flex w-full flex-col items-center justify-center px-4 py-3 text-center sm:order-0 sm:w-auto">
             <div className="text-xl font-semibold sm:text-2xl">
               {currentProject?.name}
             </div>
