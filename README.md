@@ -155,6 +155,12 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 
 ### Limitations
 
+- **One server.** Live updates use Socket.IO rooms inside one Express process; running several servers would need a shared adapter such as Redis.
+- **Last save wins.** Two people editing the same item at once do not see a conflict; the later save is kept, and both screens refresh to it.
+- **Reminders reach only members who are online.** Missed pop-ups are not replayed, though the "Upcoming in the next 24 hours" list shows them on the next visit.
+- **No email verification or password reset.** Better Auth supports both, but they need an email service, which was out of scope.
+- **Not deployed.** The app runs locally; only file storage is in the cloud.
+- **No calendar (`.ics`) import.** It was a stretch goal, dropped in favour of tests and CI.
 
 ## User Guide
 
@@ -274,3 +280,6 @@ The application is not deployed; it runs locally as described in the Development
 
 ## Lessons Learned and Concluding Remarks
 
+- **Agree on the contract first, then keep it in sync.** Writing `server/openapi.yaml` before the routes let four people build in parallel. It also drifted once the task, meeting and board routes changed shape, and nothing caught it until a manual check before submission. Next time we would check the contract against the routes in CI.
+- **Small pull requests, verified as they land.** Each PR did one thing and came with `curl` checks or tests, which made reviews quick and kept `main` working. Adding CI earlier would have caught the stale frontend tests and the broken build on `main` sooner.
+- **Feedback is cheapest at the proposal stage.** Both of the TA's edge cases, removed members and rescheduled reminders, were designed in from the start, so each became a test rather than a late fix.
