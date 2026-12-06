@@ -202,7 +202,7 @@ cp .env.example .env
 | `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_KEY`, `SPACES_SECRET` | DigitalOcean Spaces bucket and access key |
 | `REMINDER_LEAD_MINUTES` | How many minutes before a deadline or meeting the reminder is sent (default 15) |
 
-> **TODO (Son):** state "Credentials sent to TA" here once the two emails are sent.
+Credentials sent to TA.
 
 ### Database Initialization
 
