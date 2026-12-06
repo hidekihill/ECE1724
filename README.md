@@ -18,14 +18,17 @@ A lightweight project planner for small engineering and student teams: a shared 
 ## Motivation 
 ### Problem Statement
 Student and engineering teams coordinate work across disconnected tools: deadlines in Quercus, files in cloud drives, and key decisions and tasks written across different systems and files. A changed deadline or attachment can leave teammates working from outdated information, while project decisions lack a shared record. Existing tools such as GitHub and Outlook support parts of this workflow, but teams must connect scheduling, task ownership, and decision history themselves. There is a need for a platform that brings these functions into one lightweight workspace, reducing context-switching and making responsibilities, upcoming milestones, and supporting files visible together.
+
 Inspired by our ECE1724 workflow, the platform will help student teams coordinate work while focusing on successful collaboration. While in school, student teams should have the opportunity to focus on learning how to communicate and work effectively in teams; minimal time should be devoted to navigating advanced and unrelated features of existing tools and platforms which may be intended for large professional teams.
 
 ### Target Users & Scope
 Student Project Teams: Core end-users needing an all-in-one web application to coordinate deliverables, schedule meetings, log architecture decisions, and track tasks within tight (and sometimes variable) term deadlines.
+
 Software & Engineering Teams: Professional engineering groups who require a lightweight, stateful web-based dashboard for tracking several projects, managing membership, project checkpoints, decision logs, shared documentation, and clear allocation of tasks and responsibilities.
 
-## Objectives 
-Project objective is to develop a web application that solves the lacking tool functions listed in the problem statement. Specifically, the final product should provide a platform allowing navigation between several projects, membership and account management, calendar event management with deadlines, a board of key items, file upload, and live notification of updates and reminders distributed to all project members.
+## Objectives
+The overarching project objective is to develop a web application that solves the lacking tool functions listed in the problem statement. Specifically, the final product should provide a platform allowing navigation between several projects, membership and account management, calendar event management with deadlines, a board of key items, file upload, and live notification of updates and reminders distributed to all project members.
+
 Additionally, all key features above should be gated by membership to a given project. Users must be a member of a project to see events, board items, or files. User authentication should also be active throughout a session, allowing an authorized user to navigate between projects and perform all allowed actions without logging in again. Live updates should also be pushed to all project members when any core feature is updated, including the calendar, board, or project details.
 
 ## Technical Stack and Architecture
@@ -162,22 +165,35 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 - **Not deployed.** The app runs locally; only file storage is in the cloud.
 - **No calendar (`.ics`) import.** It was a stretch goal, dropped in favour of tests and CI.
 
-## User Guide
+## User Guide ((incomplete))
 
 > **TODO (Hideki), ~600 words with screenshots:** sign up and log in, create a project, add members, add a task or meeting, attach a file, use the board, see a live update in a second browser. Store screenshots under `docs/images/` and link them with relative paths so they show on GitHub.
 
-- After launching both client and server, localhost:5173 displays the login page
-- Click sign up to create an account
-- Upon signing up, the root url displays that you have no projects
-- Click the dropdown to create a new project, you will be the owner. Add a title and members
-- Click the dropdown to navigate to the new project, and you are routed to projects/id. clicking the dropdown again allows you to edit or delete the project
-- Right click a calendar day to add a meeting or task
-- Fill in the information and optionally associate board items, members, or files
+- After launching both client and server with the npm run dev commands, localhost:5173 displays the login page
+- Click sign up to create a new user and account, or log in with the existing credentials show below
+![](docs/images/01-signup.png)
+- Upon signing up with a new account, the authentication gate is passed, and the root URL displays the Home page with no projects (since the user is not yet authorized on any existing projects)
+![](docs/images/02-landing.png)
+- To create a new project, click the dropdown in the navigation menu at the upper lefthand corner of the window. A newly created project assigns the session user as the designated “owner” of the project, authorized with delete and edit permissions 
+![](docs/images/03-createproject.png)
+- Refresh the page or click the dropdown to navigate to the newly created project, and you are routed to projects/[id], clicking the dropdown again allows you to edit the current project
+- To add a calendar event, right click the day that you want to add to. Select “meeting” or “task” and fill out the required details, optionally inviting members, associating board items, and attaching files
+![](docs/images/04-projecthome.png)
+![](docs/images/05-selecttime.png)
+![](docs/images/06-addmembers.png)
+![](docs/images/07-addfile.png)
 - After saving the event, a pop-up will appear in the bottom righthand corner of the window for all members indicating that the calendar has updated
 - To view the live pop-ups as another user, open an incognito tab and log in as another user, navigate to the same project, and make a change to the project
-- To edit the event, click it on the calendar and the sheet will open to edit
+![](docs/images/08-seconduser.png)
+![](docs/images/09-liveupdates.png)
+- To edit the event, click it on the calendar and the sheet will open to edit the existing details. Click save to save the changes
 - Navigate the board of items below the calendar, and add an item by filling the field at the bottom of each section
-- checkpoints can be associated to a calendar task
+- Checkpoints are special board items: they can be associated with a task 
+![](docs/images/10-boardtaskupdate.png)
+- Creating a task follows the same method as creating a meeting, but with a single deadline time, no file attachments, and a status
+- tasks may be assigned to a project member, and have status options, including todo, in progress, and complete 
+![](docs/images/11-createtask.png)
+![](docs/images/12-checkpointtask.png)
 
 ## Development Guide
 
@@ -274,7 +290,7 @@ The application is not deployed; it runs locally as described in the Development
 > **TODO (each person writes their own), ~100 words each:** main areas and pull requests. This must match the Git history.
 
 - **Muhammad Ozair:**
-- **Hideki Hill:**
+- **Hideki Hill:** Frontend UI `client`, socket.io integration, BetterAuth integration, and route integration. Designed the layout, structure, and user interface. Decided on shadcn/ui components and manually constructed components, and final layout and importing to Home.tsx. Wrote board, meetings, and tasks routes. Adapted socket.io live updates to pop-up notifications. Presented live demo during project presentation, recorded video demonstration of core and advanced features, and wrote User Guide section of final report. Finalized the motivation, problem statement, and project objectives.
 - **Hira Irfan:** Database and file storage. Designed the eight app tables and their rules, and wrote the first Prisma migration that creates the full schema, including the hand-written `CHECK` constraint (#24). Wrote the OpenAPI contract for all routes and served it with Swagger UI at `/api/docs` (#25). Built the attachments feature end to end on the backend: upload-link, confirm, list, download and delete routes, the DigitalOcean Spaces integration with presigned URLs, file-cleanup helpers, and unit tests with a fake Spaces client (#31). Wrote the database, attachments and API contract parts of the proposal, and presented the data model and core workflow slides.
 - **Son Tung Le:** Authentication, authorization and architecture. Wrote the proposal's architecture section and diagram (#7, #10, #11). Set up repository layout, Docker Postgres and the Express server with the shared error format (#17, #18, #20). Integrated Better Auth with Prisma (#19, #27), built the `requireAuth`, `requireMember` and `requireOwner` middleware and the project and member routes (#28, #30), and connected login to the frontend (#32). Structured the final report, synced the API contract and fixed the frontend tests (#38). Added Spaces cleanup on delete, integration tests for the access rules, the responsive header and the CI workflow (#39).
 

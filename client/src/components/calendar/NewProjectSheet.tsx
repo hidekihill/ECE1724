@@ -6,7 +6,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
@@ -220,16 +219,13 @@ export default function NewProjectSheet({
                           Separate addresses with commas, semicolons, or new lines.
                           Emails must be associated with existing accounts.
             </p>
-          </div>
+                  </div>
 
-          {isLoading && <p role="status" className="text-sm text-muted-foreground">Loading project details…</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-          <SheetFooter className="mt-auto p-0">
-            <Button type="submit" disabled={isSubmitting || isLoading || !title.trim()}>
-              {isSubmitting ? (isEditing ? "Saving…" : "Creating…") : (isEditing ? "Save changes" : "Create project")}
+            <Button className="ml-auto" type="submit" disabled={isSubmitting || isLoading || !title.trim()}>
+              Save
             </Button>
-          </SheetFooter>
         </form>
       </SheetContent>
     </Sheet>

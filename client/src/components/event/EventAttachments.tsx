@@ -19,15 +19,6 @@ type EventAttachmentsProps = {
   open: boolean
 }
 
-const allowedTypes = new Set([
-  "application/pdf",
-  "image/png",
-  "image/jpeg",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "text/plain",
-])
-
 export default function EventAttachments({ parent, selectedFiles, onSelectedFilesChange, open }: EventAttachmentsProps) {
   const [attachments, setAttachments] = useState<AttachmentRecord[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -54,6 +45,23 @@ export default function EventAttachments({ parent, selectedFiles, onSelectedFile
     return () => controller.abort()
   }, [open, parent?.kind, parent?.id])
 
+  async function removeAttachment(attachment: AttachmentRecord) {
+    try {
+      const response = await fetch(`/api/attachments/${attachment.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => null) as { message?: string } | null
+        throw new Error("Could not delete attachment")
+      }
+      setAttachments((current) => current.filter((item) => item.id !== attachment.id))
+      setError(null)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not delete attachment")
+    }
+  }
+
   async function download(attachment: AttachmentRecord) {
     try {
       const response = await fetch(`/api/attachments/${attachment.id}/download-url`, { credentials: "include" })
@@ -61,14 +69,14 @@ export default function EventAttachments({ parent, selectedFiles, onSelectedFile
       const { downloadUrl } = await response.json() as { downloadUrl: string }
       window.open(downloadUrl, "_blank", "noopener,noreferrer")
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Download failed")
+      setError("Download failed")
     }
   }
 
   function addFiles(files: File[]) {
-    const invalid = files.find((file) => !allowedTypes.has(file.type) || file.size < 1 || file.size > 10 * 1024 * 1024)
+    const invalid = files.find((file) => file.size < 1 || file.size > 10 * 1024 * 1024)
     if (invalid) {
-      setError(`${invalid.name}: choose a PDF, PNG, JPEG, DOCX, PPTX, or TXT file up to 10 MB.`)
+      setError("Choose a valid file type and size.")
       return
     }
     setError(null)
@@ -77,8 +85,13 @@ export default function EventAttachments({ parent, selectedFiles, onSelectedFile
 
   return (
     <section className="space-y-2">
-      <label htmlFor="event-files" className="block text-sm font-medium">Attachments</label>
-      <Input id="event-files" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.docx,.pptx,.txt" onChange={(event) => {
+      <label
+        htmlFor="event-files"
+        className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg bg-secondary p-2 text-sm transition-colors hover:bg-secondary/80"
+      >
+        Add a file
+      </label>
+      <Input id="event-files" type="file" className="sr-only" multiple accept=".pdf,.png,.jpg,.jpeg,.docx,.pptx,.txt,.md" onChange={(event) => {
         addFiles(Array.from(event.target.files ?? []))
         event.target.value = ""
       }} />
@@ -90,15 +103,15 @@ export default function EventAttachments({ parent, selectedFiles, onSelectedFile
             <AttachmentTitle>{attachment.fileName}</AttachmentTitle>
             <AttachmentDescription>{(attachment.fileSize / 1024).toFixed(1)} KB</AttachmentDescription>
           </AttachmentContent>
-          <AttachmentAction aria-label={`Download ${attachment.fileName}`} onClick={() => void download(attachment)}><FilePlus2 /></AttachmentAction>
+          <AttachmentAction type="button" onClick={() => void download(attachment)}><FilePlus2 /></AttachmentAction>
+          <AttachmentAction type="button" onClick={() => void removeAttachment(attachment)}><X /></AttachmentAction>
         </Attachment>)}
         {selectedFiles.map((file, index) => <Attachment key={`${file.name}-${index}`} state="idle">
           <AttachmentMedia><Paperclip /></AttachmentMedia>
           <AttachmentContent>
             <AttachmentTitle>{file.name}</AttachmentTitle>
-            {/*<AttachmentDescription>{(file.size / 1024).toFixed(1)} KB · waiting to save</AttachmentDescription>*/}
           </AttachmentContent>
-          <AttachmentAction aria-label={`Remove ${file.name}`} onClick={() => onSelectedFilesChange(selectedFiles.filter((_, fileIndex) => fileIndex !== index))}><X /></AttachmentAction>
+          <AttachmentAction type="button" onClick={() => onSelectedFilesChange(selectedFiles.filter((_, fileIndex) => fileIndex !== index))}><X /></AttachmentAction>
         </Attachment>)}
       </AttachmentGroup>}
     </section>

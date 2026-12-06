@@ -19,6 +19,7 @@ import {
 } from "../lib/attachmentFiles.js";
 import { spaces } from "../lib/spaces.js";
 import { HttpError, parseBody } from "../middleware/errorHandler.js";
+import { realtimeFor } from "../realtime/publisher.js";
 
 // /api/attachments
 export const attachmentsRouter = Router();
@@ -141,6 +142,7 @@ attachmentsRouter.post("/upload-url", async (req, res) => {
 attachmentsRouter.post("/", async (req, res) => {
   const body = parseBody(confirmRequest, req.body);
   const parent = await findParent(req.user!.id, body);
+  const { projectId } = parent;
 
   // The key must be one we issued for this exact task or meeting.
   if (!body.storageKey.startsWith(parentPrefix(parent.projectId, parent.kind, parent.id))) {
@@ -175,7 +177,7 @@ attachmentsRouter.post("/", async (req, res) => {
   });
 
   // Later: publish project:changed with resource "attachments" to this project's Socket.IO room.
-
+  await realtimeFor(req).publishChange({ projectId, resource: "attachments" });
   res.status(201).json(toJson(attachment));
 });
 
@@ -219,7 +221,7 @@ attachmentsRouter.get("/:attachmentId/download-url", async (req, res) => {
 // Delete an attachment (the uploader or the project owner).
 attachmentsRouter.delete("/:attachmentId", async (req, res) => {
   const attachmentId = parseId(req.params.attachmentId, "attachmentId");
-  const { attachment, role } = await findAttachment(req.user!.id, attachmentId);
+  const { attachment, projectId, role } = await findAttachment(req.user!.id, attachmentId);
 
   if (attachment.uploadedById !== req.user!.id && role !== "owner") {
     throw new HttpError(403, "Only the uploader or the project owner can delete this file");
@@ -230,6 +232,6 @@ attachmentsRouter.delete("/:attachmentId", async (req, res) => {
   await prisma.attachment.delete({ where: { id: attachment.id } });
 
   // Later: publish project:changed with resource "attachments" to this project's Socket.IO room.
-
+  await realtimeFor(req).publishChange({ projectId, resource: "attachments" });
   res.status(204).end();
 });

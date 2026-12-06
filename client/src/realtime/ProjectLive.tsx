@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useProjectLive, type RefreshResource } from "./useProjectLive";
 import type { Reminder } from "../../../server/src/realtime/events";
+import { toast } from "sonner";
 
-export type SharedItem = { id: number; title?: string; text?: string; name?: string; section?: string; deadline?: string; startTime?: string; endTime?: string; description?: string | null; attendeeIds?: string[]; assigneeIds?: string[]; checkpointId?: number | null; boardItemIds?: number[]; taskCount?: number };
-export type ProjectSnapshot = { projectId: number | null; resources: Record<string, SharedItem[]>; upcoming: Reminder[] };
+export type SharedItem = {
+    id: number; title?: string; text?: string; name?: string; section?: string; deadline?: string; startTime?: string; endTime?: string; description?: string | null; attendeeIds?: string[]; assigneeIds?: string[]; checkpointId?: number | null; boardItemIds?: number[]; taskCount?: number; status?: "todo" | "in_progress" | "done"
+};
+export type ProjectSnapshot = {
+    projectId: number | null; resources: Record<string, SharedItem[]>; upcoming: Reminder[]
+};
 
 export default function ProjectLive({
   onSnapshot,
@@ -71,17 +76,30 @@ export default function ProjectLive({
   useEffect(() => { onSnapshot({ projectId, resources, upcoming }); }, [projectId, resources, upcoming, onSnapshot]);
   useEffect(() => { onConnectionChange?.(live.status, message); }, [live.status, message, onConnectionChange]);
   useEffect(() => {
+    for (const item of live.reminders) {
+      toast.info(
+        <div className="space-y-2">
+          <p>
+            {item.title} is coming up at{" "}
+            {new Date(item.startsAt).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+        </div>,
+        { duration: 5000 },
+      );
+    }
+  }, [live.reminders, projectId]);
+  useEffect(() => {
+    if (projectId === null) toast.dismiss();
+  }, [projectId]);
+  useEffect(() => {
     const saved = () => refresh("all");
     window.addEventListener("project:data-saved", saved);
     return () => window.removeEventListener("project:data-saved", saved);
   }, [refresh]);
   // Keep upcoming accurate as time passes, even without a mutation or reconnect.
   useEffect(() => { if (projectId === null) return; const timer = setInterval(() => refresh("meetings"), 60000); return () => clearInterval(timer); }, [projectId, refresh]);
-  return <aside className="fixed bottom-4 right-4 z-50 max-w-sm space-y-2" aria-label="Reminders" aria-live="polite">
-    {live.reminders.map((item) => <div className="rounded border bg-background p-4 shadow" key={`${item.kind}-${item.itemId}-${item.startsAt}`}>
-      <p>{item.title} is coming up at {new Date(item.startsAt).toLocaleTimeString()}.</p>
-      <a className="underline" href={`#upcoming-${item.kind}-${item.itemId}`}>View upcoming item</a>
-      <button className="ml-3 underline" onClick={() => live.dismiss(item)} aria-label={`Dismiss reminder for ${item.title}`}>Dismiss</button>
-    </div>)}
-  </aside>;
+  return null;
 }
