@@ -23,13 +23,18 @@ delete the TODO line. Before submitting, this must return nothing:  grep -n "TOD
 
 > **TODO (Muhammad):** link to the 2–5 minute video (YouTube, Dropbox or Google Drive, viewable without asking for access).
 
-## Motivation
+## Motivation (current 230 words)
+### Problem Statement
+Student and engineering teams coordinate work across disconnected tools: deadlines in Quercus, files in cloud drives, and key decisions and tasks written across different systems and files. A changed deadline or attachment can leave teammates working from outdated information, while project decisions lack a shared record. Existing tools such as GitHub and Outlook support parts of this workflow, but teams must connect scheduling, task ownership, and decision history themselves. There is a need for a platform that brings these functions into one lightweight workspace, reducing context-switching and making responsibilities, upcoming milestones, and supporting files visible together.
+Inspired by our ECE1724 workflow, the platform will help student teams coordinate work while focusing on successful collaboration. While in school, student teams should have the opportunity to focus on learning how to communicate and work effectively in teams; minimal time should be devoted to navigating advanced and unrelated features of existing tools and platforms which may be intended for large professional teams.
 
-> **TODO (Hideki), ~250 words:** the problem (deadlines, files and decisions spread across tools), who it is for, and why existing tools are too heavy for small teams. Adapt section 1 of `docs/proposal.md`.
+### Target Users & Scope
+Student Project Teams: Core end-users needing an all-in-one web application to coordinate deliverables, schedule meetings, log architecture decisions, and track tasks within tight (and sometimes variable) term deadlines.
+Software & Engineering Teams: Professional engineering groups who require a lightweight, stateful web-based dashboard for tracking several projects, managing membership, project checkpoints, decision logs, shared documentation, and clear allocation of tasks and responsibilities.
 
-## Objectives
-
-> **TODO (Hideki), ~150 words:** what we set out to build and what a successful result looks like.
+## Objectives (current 140 words)
+The overarching project objective is to develop a web application that solves the lacking tool functions listed in the problem statement. Specifically, the final product should provide a platform allowing navigation between several projects, membership and account management, calendar event management with deadlines, a board of key items, file upload, and live notification of updates and reminders distributed to all project members.
+Additionally, all key features above should be gated by membership to a given project. Users must be a member of a project to see events, board items, or files. User authentication should also be active throughout a session, allowing an authorized user to navigate between projects and perform all allowed actions without logging in again. Live updates should also be pushed to all project members when any core feature is updated, including the calendar, board, or project details.
 
 ## Technical Stack and Architecture
 
@@ -105,6 +110,19 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 
 > **TODO (Hideki), ~600 words with screenshots:** sign up and log in, create a project, add members, add a task or meeting, attach a file, use the board, see a live update in a second browser. Store screenshots under `docs/images/` and link them with relative paths so they show on GitHub.
 
+- After launching both client and server, localhost:5173 displays the login page
+- Click sign up to create an account
+- Upon signing up, the root url displays that you have no projects
+- Click the dropdown to create a new project, you will be the owner. Add a title and members
+- Click the dropdown to navigate to the new project, and you are routed to projects/id. clicking the dropdown again allows you to edit or delete the project
+- Right click a calendar day to add a meeting or task
+- Fill in the information and optionally associate board items, members, or files
+- After saving the event, a pop-up will appear in the bottom righthand corner of the window for all members indicating that the calendar has updated
+- To view the live pop-ups as another user, open an incognito tab and log in as another user, navigate to the same project, and make a change to the project
+- To edit the event, click it on the calendar and the sheet will open to edit
+- Navigate the board of items below the calendar, and add an item by filling the field at the bottom of each section
+- checkpoints can be associated to a calendar task
+
 ## Development Guide
 
 Requires Node.js (v24 or newer), npm and Docker.
@@ -163,13 +181,13 @@ These steps were verified on a fresh clone. To check the result or inspect data:
 The server starts without these values; attachment routes return an error naming the missing variable until they are set.
 
 ### Local Development and Testing
-
+In one terminal, run the following from the root directory
 ```bash
 npm run dev:server             # Express on http://localhost:3000 (API docs at /api/docs)
-
-cd client
-npm install
-npm run dev                    # React on http://localhost:5173; /api and /socket.io are proxied to the server
+```
+In another terminal, run the following from the root directory
+```bash
+npm run dev:client             # React on http://localhost:5173; /api and /socket.io are proxied to the server
 ```
 
 Tests:
