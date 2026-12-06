@@ -2,12 +2,6 @@
 
 A lightweight project planner for small engineering and student teams: a shared calendar of tasks and meetings, a project board, and file attachments, with live updates for every member.
 
-<!--
-Final report for ECE1724 (due Dec 6, 11:59 PM). Limit: 5000 words for this file.
-Each section has a "TODO (owner)" line with a word budget. Replace it with the real text, then
-delete the TODO line. Before submitting, this must return nothing:  grep -n "TODO" README.md
--->
-
 ## Team Information
 
 | Name | Student Number | Email |
@@ -17,13 +11,11 @@ delete the TODO line. Before submitting, this must return nothing:  grep -n "TOD
 | Hira Irfan | 1008603370 | hira.irfan@mail.utoronto.ca |
 | Son Tung Le | 1011809893 | sontung.le@mail.utoronto.ca |
 
-> **TODO (everyone):** confirm your email is the one you check; it may be used for clarification requests.
-
 ## Video Demo
 
-> **TODO (Muhammad):** link to the 2–5 minute video (YouTube, Dropbox or Google Drive, viewable without asking for access).
+> **TODO (Hideki):** link to the 2–5 minute video (YouTube, Dropbox or Google Drive, viewable without asking for access).
 
-## Motivation (current 230 words)
+## Motivation 
 ### Problem Statement
 Student and engineering teams coordinate work across disconnected tools: deadlines in Quercus, files in cloud drives, and key decisions and tasks written across different systems and files. A changed deadline or attachment can leave teammates working from outdated information, while project decisions lack a shared record. Existing tools such as GitHub and Outlook support parts of this workflow, but teams must connect scheduling, task ownership, and decision history themselves. There is a need for a platform that brings these functions into one lightweight workspace, reducing context-switching and making responsibilities, upcoming milestones, and supporting files visible together.
 Inspired by our ECE1724 workflow, the platform will help student teams coordinate work while focusing on successful collaboration. While in school, student teams should have the opportunity to focus on learning how to communicate and work effectively in teams; minimal time should be devoted to navigating advanced and unrelated features of existing tools and platforms which may be intended for large professional teams.
@@ -32,25 +24,67 @@ Inspired by our ECE1724 workflow, the platform will help student teams coordinat
 Student Project Teams: Core end-users needing an all-in-one web application to coordinate deliverables, schedule meetings, log architecture decisions, and track tasks within tight (and sometimes variable) term deadlines.
 Software & Engineering Teams: Professional engineering groups who require a lightweight, stateful web-based dashboard for tracking several projects, managing membership, project checkpoints, decision logs, shared documentation, and clear allocation of tasks and responsibilities.
 
-## Objectives (current 140 words)
-The overarching project objective is to develop a web application that solves the lacking tool functions listed in the problem statement. Specifically, the final product should provide a platform allowing navigation between several projects, membership and account management, calendar event management with deadlines, a board of key items, file upload, and live notification of updates and reminders distributed to all project members.
+## Objectives 
+Project objective is to develop a web application that solves the lacking tool functions listed in the problem statement. Specifically, the final product should provide a platform allowing navigation between several projects, membership and account management, calendar event management with deadlines, a board of key items, file upload, and live notification of updates and reminders distributed to all project members.
 Additionally, all key features above should be gated by membership to a given project. Users must be a member of a project to see events, board items, or files. User authentication should also be active throughout a session, allowing an authorized user to navigate between projects and perform all allowed actions without logging in again. Live updates should also be pushed to all project members when any core feature is updated, including the calendar, board, or project details.
 
 ## Technical Stack and Architecture
 
-> **TODO (Son), ~500 words:**
-> - Approach: separate React frontend and Express backend (Option B), and why (long-running server for Socket.IO; parallel work against a shared API contract).
-> - Diagram from `docs/proposal.md` (text diagram, or an image stored in this repo).
-> - One request end to end: session cookie → `requireAuth` → `requireMember` → Prisma → response → Socket.IO signal → other clients refetch.
-> - Table: each required technology and where it is used.
+We chose a **separate React frontend and Express backend** (Option B). Express is a long-running server, which Socket.IO needs to hold one open connection per browser, and the written API contract (`server/openapi.yaml`) let frontend and backend work proceed in parallel.
 
-| Layer | Technology |
-| :-- | :-- |
-| Frontend | React (Vite), TypeScript, Tailwind CSS, shadcn/ui, FullCalendar |
-| Backend | Express 5, TypeScript, Better Auth, Socket.IO, zod |
-| Database | PostgreSQL 16 (Docker), Prisma ORM with migrations |
-| File storage | DigitalOcean Spaces (S3-compatible) with presigned URLs |
-| API documentation | OpenAPI (`server/openapi.yaml`), served at `/api/docs` |
+| Layer | Technology | Where |
+| :-- | :-- | :-- |
+| Frontend | React (Vite), TypeScript, Tailwind CSS, shadcn/ui, FullCalendar | `client/` |
+| Backend | Express 5, TypeScript, Better Auth, Socket.IO, zod | `server/src/` |
+| Database | PostgreSQL 16 (Docker), Prisma ORM with migrations | `server/prisma/` |
+| File storage | DigitalOcean Spaces (S3-compatible) with presigned URLs | `server/src/lib/spaces.ts` |
+| API documentation | OpenAPI, served with Swagger UI at `/api/docs` | `server/openapi.yaml` |
+| Testing and CI | Node test runner, Vitest, GitHub Actions | `server/tests/`, `client/tests/`, `.github/workflows/` |
+
+### Architecture
+
+```text
+                  ┌──────────────────────────────┐
+                  │   Browser: React frontend    │
+                  │   Calendar · Board · Files   │
+                  └──┬────────────┬───────────┬──┘
+       REST API      │            ▲ Socket.IO │  upload/download
+       (JSON)        │            │ (live)    │  using a temporary link
+                     ▼            ▼           ▼
+          ┌─────────────────────────┐   ┌──────────────────────┐
+          │    Express backend      │   │  DigitalOcean Spaces │
+          │  Auth · REST · Socket.IO│   │   (file storage)     │
+          │  Signs temporary links  │   └──────────────────────┘
+          │  Reminder job (1 min)   │
+          └───────────┬─────────────┘
+                      │ Prisma
+                      ▼
+          ┌─────────────────────────┐
+          │   PostgreSQL database   │
+          └─────────────────────────┘
+```
+
+In development the Vite server proxies `/api` and `/socket.io` to Express, so the browser sees a single origin and the session cookie is sent without any CORS setup.
+
+### One request, end to end
+
+Editing a task (`PATCH /api/projects/:projectId/tasks/:taskId`) runs these steps in order:
+
+1. **Authenticate** (`requireAuth`): Better Auth reads the session cookie and returns the user. No valid session returns **401**.
+2. **Authorize** (`requireMember`): look up the user in `project_members` for this project. Not a member, or no such project, returns **404**. Owner-only actions add `requireOwner`, which returns **403** to plain members.
+3. **Validate** the body with zod. Invalid input returns **400**.
+4. **Save** with Prisma. Multi-row changes (for example, a meeting and its linked board items) run in one transaction.
+5. **Signal**: after the save, Socket.IO sends `project:changed` with `{ projectId, resource }` to the project's room.
+6. **Refetch**: every other open browser reloads that resource through the same REST route, so steps 1–3 apply to them too.
+
+Every error, from our routes or from Better Auth, has the same shape: `{ "message": "...", "code": "..." }`.
+
+**Why we built it this way**
+
+- **Signal, then refetch.** The socket never carries data, so access rules live in one place, the REST routes. The cost is one extra request per change.
+- **404, not 403, for outsiders.** A non-member cannot tell whether a project exists. 403 is reserved for members trying an owner-only action.
+- **One server, no Redis.** Socket.IO rooms work within one process, which is enough for small teams. Several servers would need a shared adapter.
+- **Files skip the server.** Express only checks access and signs short-lived links, so large uploads never load the API.
 
 ### Database Design
 
@@ -97,14 +131,23 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 > **TODO (everyone, owner writes their own part), ~700 words.** For each feature: what it does, and which course requirement it meets.
 > - Calendar, tasks and meetings, overlap warning (Hideki)
 > - Project board with four sections; checkpoint progress from linked tasks (Hideki)
-> - **Advanced feature 1: authentication and authorization (Son).** Better Auth email/password sessions; owner/member roles; 401 / 404 / 403 rules; last owner cannot leave (409).
 > - **Advanced feature 2: real-time updates and reminders (Muhammad).** One Socket.IO room per project, change signals then refetch, removed members cut off, reminder pop-ups. Adapt `docs/realtime.md`.
 
 - **Attachments on tasks and meetings (core requirement: file handling with cloud storage).** Members can attach notes, slides and other documents to any task or meeting, see each item's files newest first, download them, and delete their own files (owners can delete any). Files go directly from the browser to DigitalOcean Spaces using 5-minute presigned links, and the server confirms each upload against what actually arrived before saving it. The database links every file to exactly one task or meeting, so access follows project membership and files are removed with their project. All attachment routes are documented in the OpenAPI contract and covered by unit tests that use a fake Spaces client.
 
+- **Advanced feature 1: user authentication and authorization.** Users sign up and log in with email and password through Better Auth (`server/src/auth.ts`), which hashes passwords, stores sessions in PostgreSQL and sets an HttpOnly, SameSite=Lax cookie that lasts 7 days. On top of that, our own middleware decides what each user may do, using the user ID from the session, never one sent by the browser:
+
+  | Situation | Result |
+  | :-- | :-- |
+  | No valid session | 401 |
+  | Not a member of the project (or it does not exist) | 404 |
+  | A member trying an owner action: edit or delete the project, manage members | 403 |
+  | Removing or demoting the last owner | 409 (`LAST_OWNER`) |
+
+  Owners add members by email; any member can leave. Removing a member also takes them off the project's tasks and meetings, and disconnects them from its live updates at once. Socket.IO joins reuse the same session and membership check. These rules are covered by integration tests against the real database (`server/tests/projects.test.ts`) and by frontend tests for the login form (`client/tests/Login.test.tsx`).
+
 ### Limitations
 
-> **TODO (Son), ~100 words:** single server (no Redis), last save wins on concurrent edits, reminders only reach members who are online, no `.ics` import.
 
 ## User Guide
 
@@ -209,8 +252,6 @@ GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every pull requ
 
 The application is not deployed; it runs locally as described in the Development Guide. Only file storage is in the cloud (DigitalOcean Spaces).
 
-> **TODO (everyone):** update this section if we deploy before Dec 6; otherwise delete this line.
-
 ## AI Assistance & Verification (Summary)
 
 > **TODO (Muhammad), ~300 words:** where AI meaningfully helped, one representative mistake or limitation it had (details in `ai-session.md`), and how we checked correctness (unit and integration tests, curl checks, two-browser manual checks). Do not paste prompts here.
@@ -222,8 +263,7 @@ The application is not deployed; it runs locally as described in the Development
 - **Muhammad Ozair:**
 - **Hideki Hill:**
 - **Hira Irfan:** Database and file storage. Designed the eight app tables and their rules, and wrote the first Prisma migration that creates the full schema, including the hand-written `CHECK` constraint (#24). Wrote the OpenAPI contract for all routes and served it with Swagger UI at `/api/docs` (#25). Built the attachments feature end to end on the backend: upload-link, confirm, list, download and delete routes, the DigitalOcean Spaces integration with presigned URLs, file-cleanup helpers, and unit tests with a fake Spaces client (#31). Wrote the database, attachments and API contract parts of the proposal, and presented the data model and core workflow slides.
-- **Son Tung Le:**
+- **Son Tung Le:** Authentication, authorization and architecture. Wrote the proposal's architecture section and diagram (#7, #10, #11). Set up repository layout, Docker Postgres and the Express server with the shared error format (#17, #18, #20). Integrated Better Auth with Prisma (#19, #27), built the `requireAuth`, `requireMember` and `requireOwner` middleware and the project and member routes (#28, #30), and connected login to the frontend (#32). Structured the final report, synced the API contract and fixed the frontend tests (#38). Added Spaces cleanup on delete, integration tests for the access rules, the responsive header and the CI workflow (#39).
 
 ## Lessons Learned and Concluding Remarks
 
-> **TODO (everyone), ~250 words:** what worked (shared API contract first, small PRs), what we would change, and final reflections.
