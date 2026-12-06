@@ -171,7 +171,12 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 
 - After launching both client and server with the npm run dev commands, localhost:5173 displays the login page
 - Click sign up to create a new user and account, or log in with the existing credentials show below
-![](docs/images/01-signup.png)
+<details>
+  <summary>Click to view image</summary>
+  <br>
+  <img src="docs/images/01-signup.png" width="400">
+</details>
+
 - Upon signing up with a new account, the authentication gate is passed, and the root URL displays the Home page with no projects (since the user is not yet authorized on any existing projects)
 ![](docs/images/02-landing.png)
 - To create a new project, click the dropdown in the navigation menu at the upper lefthand corner of the window. A newly created project assigns the session user as the designated “owner” of the project, authorized with delete and edit permissions 
