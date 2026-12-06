@@ -86,6 +86,13 @@ Every error, from our routes or from Better Auth, has the same shape: `{ "messag
 - **One server, no Redis.** Socket.IO rooms work within one process, which is enough for small teams. Several servers would need a shared adapter.
 - **Files skip the server.** Express only checks access and signs short-lived links, so large uploads never load the API.
 
+### Proposal feedback and how we addressed it
+
+| TA feedback | What we built | Verified by |
+| :-- | :-- | :-- |
+| A member removed while the project is open could stay in the Socket.IO room and keep receiving signals and reminders. | Removing a member immediately drops all of that user's open tabs from the room and notifies them (`project:access-revoked`). As a second guard, the server re-checks the session and membership before every event it sends, so even a missed removal stops delivery. | `server/tests/realtime.test.ts` ("member removal immediately notifies every tab and blocks reminders"), `server/tests/projects.test.ts`, and the end-to-end test in `server/integration/live.test.ts` |
+| If a meeting is moved after its reminder was sent, should members be reminded again, including someone who was offline? | Yes. A database trigger clears `reminded_at` whenever a task's deadline or a meeting's start time changes, so the reminder is sent again for the new time, even when the change comes from outside our routes. The "Upcoming in the next 24 hours" list never filters by `reminded_at`, so a member who was offline sees the current schedule when they return. | `server/tests/reminders.test.ts` ("reminders reset on schedule changes, recover offline, and do not repeat") and `server/integration/live.test.ts` |
+
 ### Database Design
 
 All app data lives in PostgreSQL and is managed with Prisma: one schema file (`server/prisma/schema.prisma`) and migrations in `server/prisma/migrations`. The first migration creates every table at once, so a fresh clone gets the full schema with one command.
