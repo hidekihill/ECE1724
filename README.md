@@ -12,8 +12,7 @@ A lightweight project planner for small engineering and student teams: a shared 
 | Son Tung Le | 1011809893 | sontung.le@mail.utoronto.ca |
 
 ## Video Demo
-
-> **TODO (Hideki):** link to the 2–5 minute video (YouTube, Dropbox or Google Drive, viewable without asking for access).
+https://utoronto-my.sharepoint.com/:v:/g/personal/hideki_hill_utoronto_ca/IQCbBrdUzlYRRbTeZ5Nk18-_AdOFFam-84_x-qXIYbEILvY?e=p61Wqs
 
 ## Motivation 
 ### Problem Statement
@@ -167,10 +166,9 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 
 ## User Guide ((incomplete))
 
-> **TODO (Hideki), ~600 words with screenshots:** sign up and log in, create a project, add members, add a task or meeting, attach a file, use the board, see a live update in a second browser. Store screenshots under `docs/images/` and link them with relative paths so they show on GitHub.
-
 - After launching both client and server with the npm run dev commands, localhost:5173 displays the login page
 - Click sign up to create a new user and account, or log in with the existing credentials show below
+
 <details>
   <summary>Click for image of login/signup display</summary>
   <br>
@@ -178,11 +176,13 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 </details>
 
 - Upon signing up with a new account, the authentication gate is passed, and the root URL displays the Home page with no projects (since the user is not yet authorized on any existing projects)
+
 <details>
   <summary>Click for image initial landing display</summary>
   <br>
   <img src="" width="650">
 </details>
+
 - To create a new project, click the dropdown in the navigation menu at the upper lefthand corner of the window. A newly created project assigns the session user as the designated “owner” of the project, authorized with delete and edit permissions 
 
 <details>
@@ -190,6 +190,7 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
   <br>
   <img src="docs/images/03-createproject.png" width="650">
 </details>
+
 - Refresh the page or click the dropdown to navigate to the newly created project, and you are routed to projects/[id], clicking the dropdown again allows you to edit the current project
 - To add a calendar event, right click the day that you want to add to. Select “meeting” or “task” and fill out the required details, optionally inviting members, associating board items, and attaching files
 
@@ -231,6 +232,7 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
   <br>
   <img src="docs/images/09-liveupdates.png" width="650">
 </details>
+
 - To edit the event, click it on the calendar and the sheet will open to edit the existing details. Click save to save the changes
 - Navigate the board of items below the calendar, and add an item by filling the field at the bottom of each section
 - Checkpoints are special board items: they can be associated with a task 
@@ -240,6 +242,7 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
   <br>
   <img src="docs/images/10-boardtaskupdate.png" width="650">
 </details>
+
 - Creating a task follows the same method as creating a meeting, but with a single deadline time, no file attachments, and a status
 - Tasks may be assigned to a project member, and have status options (todo, in progress, complete)
 
@@ -319,7 +322,8 @@ npm run dev:server             # Express on http://localhost:3000 (API docs at /
 ```
 In another terminal, run the following from the root directory
 ```bash
-npm run dev:client             # React on http://localhost:5173; /api and /socket.io are proxied to the server
+cd client
+npm run dev                   # React on http://localhost:5173; /api and /socket.io are proxied to the server
 ```
 
 Tests:
