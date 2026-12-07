@@ -87,6 +87,8 @@ before(async () => {
 
   // The real app with a stand-in for requireAuth: the test says who is logged in.
   const app = express();
+  // The routes send live-update signals; a no-op publisher stands in for Socket.IO.
+  app.locals.realtime = { publishChange: async () => {} };
   app.use(express.json());
   app.use(async (req, _res, next) => {
     const userId = req.header("x-test-user");
