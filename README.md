@@ -138,9 +138,13 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 ## Features
 
 > **TODO (everyone, owner writes their own part), ~700 words.** For each feature: what it does, and which course requirement it meets.
-> - Calendar, tasks and meetings, overlap warning (Hideki)
-> - Project board with four sections; checkpoint progress from linked tasks (Hideki)
 > - **Advanced feature 2: real-time updates and reminders (Muhammad).** One Socket.IO room per project, change signals then refetch, removed members cut off, reminder pop-ups. Adapt `docs/realtime.md`.
+
+- **Project navigation.** After signing up and logging in with an account, users can create and navigate between projects that they belong to (as owner or member). Each project has a dedicated socket room, calendar events, members, attachments, and board items. Project navigation uses shadcn/ui navigation menu and alert dialog components.
+
+- **Calendar events (tasks and meetings).** After navigating to a project id, authorized users can add meetings or tasks to individual days on the calendar. For meetings, title, start time, and end time are required with optional association with board items, member invites, and file attachments. For tasks, title and deadline time are required with optional member assignment, checkpoint association, and status (todo, in progress, complete). Meetings and tasks can be edited by clicking the event on the calendar, which opens the sheet prefilled with the existing information. The calendar is developed with a FullCalendar and context menu shadcn/ui component, and the event adding sheets are developed with shadcn/ui sheet, input, combobox, attachment, and button components.
+
+- **Board items.** After navigating to a project id, authorized users can add board items to a project board below the calendar with four sections: objectives, decisions, open items, checkpoints. Checkpoints are special in that they can be linked to calendar tasks. The project board is developed using shadcn/ui tabs component with input and buttons for adding items.
 
 - **Attachments on tasks and meetings (core requirement: file handling with cloud storage).** Members can attach notes, slides and other documents to any task or meeting, see each item's files newest first, download them, and delete their own files (owners can delete any). Files go directly from the browser to DigitalOcean Spaces using 5-minute presigned links, and the server confirms each upload against what actually arrived before saving it. The database links every file to exactly one task or meeting, so access follows project membership and files are removed with their project. All attachment routes are documented in the OpenAPI contract and covered by unit tests that use a fake Spaces client.
 
@@ -164,7 +168,7 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 - **Not deployed.** The app runs locally; only file storage is in the cloud.
 - **No calendar (`.ics`) import.** It was a stretch goal, dropped in favour of tests and CI.
 
-## User Guide ((incomplete))
+## User Guide
 
 - After launching both client and server with the npm run dev commands, localhost:5173 displays the login page
 - Click sign up to create a new user and account, or log in with the existing credentials show below
