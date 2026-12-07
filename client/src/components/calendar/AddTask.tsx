@@ -54,7 +54,7 @@ export default function AddTask({ date, projectId, taskId, initialValues, open, 
       ])
       setMembers(projectMembers)
       setCheckpoints(boardItems.filter((item) => item.section === "checkpoint"))
-    }).catch((cause: unknown) => {
+    }).catch(() => {
       if (!controller.signal.aborted) setOptionsError("Could not load task options.")
     })
     return () => controller.abort()

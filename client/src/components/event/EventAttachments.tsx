@@ -53,7 +53,7 @@ export default function EventAttachments({ parent, selectedFiles, onSelectedFile
       })
       if (!response.ok) {
         const result = await response.json().catch(() => null) as { message?: string } | null
-        throw new Error("Could not delete attachment")
+        throw new Error(result?.message ?? "Could not delete attachment")
       }
       setAttachments((current) => current.filter((item) => item.id !== attachment.id))
       setError(null)
