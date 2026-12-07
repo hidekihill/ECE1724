@@ -6,6 +6,7 @@
   ],
   "scripts": {
     "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev --prefix client",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "db:psql": "docker compose exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'"
