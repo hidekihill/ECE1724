@@ -83,7 +83,7 @@ Every error, from our routes or from Better Auth, has the same shape: `{ "messag
 
 **Why we built it this way**
 
-- **Signal, then refetch.** The socket never carries data, so access rules live in one place, the REST routes. The cost is one extra request per change.
+- **Signal, then refetch.** Change events carry a project ID and resource name rather than full records, so clients reload data through the authorized REST routes. Reminder events also carry the title and scheduled time needed for the pop-up. The cost is an extra request to refresh each affected resource.
 - **404, not 403, for outsiders.** A non-member cannot tell whether a project exists. 403 is reserved for members trying an owner-only action.
 - **One server, no Redis.** Socket.IO rooms work within one process, which is enough for small teams. Several servers would need a shared adapter.
 - **Files skip the server.** Express only checks access and signs short-lived links, so large uploads never load the API.
@@ -131,14 +131,11 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 2. The browser `PUT`s the file straight to Spaces.
 3. `POST /api/attachments` confirms. The server checks that the key belongs to that task or meeting, then asks Spaces for the stored file's size and type. Only if they match does it save the row; otherwise it deletes the file and returns 400.
 
-**Storage keys** look like `projects/<id>/meetings/<id>/<uuid>-<name>`. The random UUID prevents overwrites and guessing, and keeps each project's files under one prefix. Keys are never sent to the browser.
+**Storage keys** look like `projects/<id>/meetings/<id>/<uuid>-<name>`. The random UUID prevents overwrites and guessing, and keeps each project's files under one prefix. The upload response returns the key so the browser can confirm the upload; knowing a key does not grant access to the private file.
 
 **Download** returns a 5-minute presigned URL after a fresh membership check, and the file saves under its original name. Only the uploader or the project owner can delete a file. **Deleting a project also deletes its files in Spaces.**
 
 ## Features
-
-> **TODO (everyone, owner writes their own part), ~700 words.** For each feature: what it does, and which course requirement it meets.
-> - **Advanced feature 2: real-time updates and reminders (Muhammad).** One Socket.IO room per project, change signals then refetch, removed members cut off, reminder pop-ups. Adapt `docs/realtime.md`.
 
 - **Project navigation.** After signing up and logging in with an account, users can create and navigate between projects that they belong to (as owner or member). Each project has a dedicated socket room, calendar events, members, attachments, and board items. Project navigation uses shadcn/ui navigation menu and alert dialog components.
 
@@ -159,6 +156,10 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 
   Owners add members by email; any member can leave. Removing a member also takes them off the project's tasks and meetings, and disconnects them from its live updates at once. Socket.IO joins reuse the same session and membership check. These rules are covered by integration tests against the real database (`server/tests/projects.test.ts`) and by frontend tests for the login form (`client/tests/Login.test.tsx`).
 
+- **Advanced feature 2: real-time updates and reminders.** Socket.IO shares the Express HTTP server, with one room per project. The server checks the Better Auth session and project membership before joining and again before delivering events. Removing a member revokes all their connected tabs. After a successful database write, a small change signal tells connected clients to refetch the affected resource through REST. Reconnecting clients rejoin and reload the current state, recovering changes missed while offline. The client groups closely spaced signals to avoid repeated requests.
+
+  A job checks every minute for future meetings and incomplete tasks within a configurable reminder window (15 minutes by default). A conditional database update claims each reminder before sending it. A database trigger clears the reminder timestamp when the meeting start or task deadline changes, allowing another reminder for the new schedule. Offline pop-ups are not replayed; the calendar and upcoming list show the current schedule on return. Socket, reminder and real-auth integration tests cover these cases. This is a single-server design, not guaranteed durable notification delivery.
+
 ### Limitations
 
 - **One server.** Live updates use Socket.IO rooms inside one Express process; running several servers would need a shared adapter such as Redis.
@@ -171,7 +172,7 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 ## User Guide
 
 - After launching both client and server with the npm run dev commands, localhost:5173 displays the login page
-- Click sign up to create a new user and account, or log in with the existing credentials show below
+- Click sign up to create a new user and account, or log in with the existing credentials
 
 <details>
   <summary>Click for image of login/signup display</summary>
@@ -184,7 +185,7 @@ Files are stored in DigitalOcean Spaces, which is S3-compatible, so the server u
 <details>
   <summary>Click for image initial landing display</summary>
   <br>
-  <img src="" width="650">
+  <img src="docs/images/02-landing.png" width="650">
 </details>
 
 - To create a new project, click the dropdown in the navigation menu at the upper lefthand corner of the window. A newly created project assigns the session user as the designated “owner” of the project, authorized with delete and edit permissions 
@@ -292,6 +293,7 @@ Credentials sent to TA.
 ```bash
 npm run db:up                  # start Postgres in Docker
 npm install                    # server dependencies (npm workspace)
+npm install --prefix client    # separate frontend dependencies
 cd server
 npx prisma migrate deploy      # create all tables
 npx prisma generate            # generate the Prisma client
@@ -351,13 +353,15 @@ The application is not deployed; it runs locally as described in the Development
 
 ## AI Assistance & Verification (Summary)
 
-> **TODO (Muhammad), ~300 words:** where AI meaningfully helped, one representative mistake or limitation it had (details in `ai-session.md`), and how we checked correctness (unit and integration tests, curl checks, two-browser manual checks). Do not paste prompts here.
+We used AI to explore implementation options, draft parts of the backend and frontend, debug integration issues, and suggest tests. Our starting point was the team's chosen React/Express architecture, shared database and API contract. Generated suggestions had to fit those decisions and work with the other members' code.
+
+One example was error handling: AI suggested centralized error handling with a nested `error` object, while Better Auth already used `{ "message": "...", "code": "..." }`. We retained the advice about consistent handling and stable codes, but adopted Better Auth’s existing format so the frontend would not need two error shapes. We checked the responses with curl and route tests. For real-time behavior, checking membership only when joining a room was insufficient after a member was removed; the delivered implementation explicitly revokes connected tabs and rechecks access before delivery.
+
+Verification combines route and Socket.IO tests, reminder tests, frontend tests, and an integration suite using real Better Auth sessions and PostgreSQL. GitHub Actions runs these checks and both builds. Passing automated tests does not establish every external behavior: storage tests use a fake Spaces client, and a successful build alone does not prove browser CORS or the complete user flow. [ai-session.md](ai-session.md) records representative interactions, the decisions we made and the supporting checks.
 
 ## Individual Contributions
 
-> **TODO (each person writes their own), ~100 words each:** main areas and pull requests. This must match the Git history.
-
-- **Muhammad Ozair:**
+- **Muhammad Ozair:** Prepared the initial proposal draft and supporting documentation (#4, #9), then refined the reasoning, responsibilities and integration plan for submission (#16). Implemented the Socket.IO project-room foundation and integration with Express, Better Auth sessions and Prisma membership checks (#21). Built client refetch/reconnect handling, the reminder scheduler, upcoming endpoint and reminder-reset migration. Added tests for project isolation, unauthorized access, member removal, session expiry, rescheduling and offline recovery, including real-auth PostgreSQL integration. Documented the real-time event contract, setup and integration hooks. Maintained meeting transcripts, prepared and revised the presentation draft, and presented the introduction and advanced-features slides. Drafted the final report’s real-time feature, AI-use summary and representative AI interactions.
 - **Hideki Hill:** Frontend UI `client`, socket.io integration, BetterAuth integration, and route integration. Designed the layout, structure, and user interface. Decided on shadcn/ui components and manually constructed components, and final layout and importing to Home.tsx. Wrote board, meetings, and tasks routes. Adapted socket.io live updates to pop-up notifications. Presented live demo during project presentation, recorded video demonstration of core and advanced features, and wrote User Guide section of final report. Finalized the motivation, problem statement, and project objectives.
 - **Hira Irfan:** Database and file storage. Designed the eight app tables and their rules, and wrote the first Prisma migration that creates the full schema, including the hand-written `CHECK` constraint (#24). Wrote the OpenAPI contract for all routes and served it with Swagger UI at `/api/docs` (#25). Built the attachments feature end to end on the backend: upload-link, confirm, list, download and delete routes, the DigitalOcean Spaces integration with presigned URLs, file-cleanup helpers, and unit tests with a fake Spaces client (#31). Wrote the database, attachments and API contract parts of the proposal, and presented the data model and core workflow slides.
 - **Son Tung Le:** Authentication, authorization and architecture. Wrote the proposal's architecture section and diagram (#7, #10, #11). Set up repository layout, Docker Postgres and the Express server with the shared error format (#17, #18, #20). Integrated Better Auth with Prisma (#19, #27), built the `requireAuth`, `requireMember` and `requireOwner` middleware and the project and member routes (#28, #30), and connected login to the frontend (#32). Structured the final report, synced the API contract and fixed the frontend tests (#38). Added Spaces cleanup on delete, integration tests for the access rules, the responsive header and the CI workflow (#39).
@@ -366,4 +370,4 @@ The application is not deployed; it runs locally as described in the Development
 
 - **Agree on the contract first, then keep it in sync.** Writing `server/openapi.yaml` before the routes let four people build in parallel. It also drifted once the task, meeting and board routes changed shape, and nothing caught it until a manual check before submission. Next time we would check the contract against the routes in CI.
 - **Small pull requests, verified as they land.** Each PR did one thing and came with `curl` checks or tests, which made reviews quick and kept `main` working. Adding CI earlier would have caught the stale frontend tests and the broken build on `main` sooner.
-- **Feedback is cheapest at the proposal stage.** Both of the TA's edge cases, removed members and rescheduled reminders, were designed in from the start, so each became a test rather than a late fix.
+- **Feedback is cheapest at the proposal stage.** We addressed the TA's two edge cases, removed members and rescheduled reminders, during integration after the proposal feedback, and added tests to verify both behaviors.
